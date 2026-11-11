@@ -1,12 +1,17 @@
-"""Step 0b: fit the base latencies l_loc and l_off (plan 12.6, decision D2).
+"""Step 0b / 2e: fit the base latencies l_loc and l_off (plan 12.6, decision D2).
 
 [9] gives latency factors but no latency formula, so the two base latencies
-are fitted on the two training-free baselines in the Normal scenario
-([9] Table 6):
+are fitted in the Normal scenario ([9] Table 6):
   1. l_loc so that No Offloading has a mean latency of 0.834 s;
-  2. l_off so that the priority rule has a mean latency of 0.768 s.
-Mean latency is over delivered messages. NG-SAC-M's 0.62 s is kept as a
-check after training, not used for fitting.
+  2. l_off so that a training-free NG-SAC-M proxy (agents.rules.NGSACProxy:
+     11.3 % local, 88.7 % offloaded to a uniformly drawn server) has a mean
+     latency of 0.62 s.
+D2 revised in Step 2e (approved by Aya, Nov 11): l_off was first fitted on
+the priority rule's 0.768 s. The priority rule offloads only ~20 %, so that
+fit made heavy offloading slow (30-episode NG-SAC-M: 0.89 s, MDR 0.35), while
+[9]'s NG-SAC-M offloads 88.7 % at 0.62 s. The priority rule's latency is now
+a reported check, not a target.
+Mean latency is over delivered messages.
 Output: results/latency_calibration.json (load_config() picks it up).
 
 Run:  python -m experiments.calibrate_latency
@@ -15,12 +20,13 @@ import json
 
 from scipy.optimize import brentq
 
-from agents import NoOffloading, PriorityRule
+from agents import NGSACProxy, NoOffloading, PriorityRule
 from env.config import RESULTS, load_config
 from experiments.runner import evaluate
 
-TARGET_NO_OFFLOAD = 0.834
-TARGET_PRIORITY = 0.768
+TARGET_NO_OFFLOAD = 0.834   # [9] Table 6, No Offloading
+TARGET_NGSAC = 0.62         # [9] Table 6, NG-SAC-M (fit target since Step 2e)
+CHECK_PRIORITY = 0.768      # [9] Table 6, priority rule (check only)
 CAL_SEEDS = tuple(range(1000, 1010))  # separate from evaluation seeds
 
 
@@ -38,21 +44,30 @@ def main():
 
     l_loc = brentq(f_loc, 0.1, 5.0, xtol=1e-4)
     cfg["latency"]["l_loc"] = l_loc
-    print(f"l_loc = {l_loc:.4f} s  ->  No Offloading latency "
-          f"{mean_latency(NoOffloading(), cfg):.3f} s (target {TARGET_NO_OFFLOAD})")
+    lat_no = mean_latency(NoOffloading(), cfg)
+    print(f"l_loc = {l_loc:.4f} s  ->  No Offloading latency {lat_no:.3f} s "
+          f"(target {TARGET_NO_OFFLOAD})")
 
     def f_off(x):
         cfg["latency"]["l_off"] = x
-        return mean_latency(PriorityRule(), cfg) - TARGET_PRIORITY
+        # fresh proxy each call: identical draws, so f_off is deterministic in x
+        return mean_latency(NGSACProxy(), cfg) - TARGET_NGSAC
 
     l_off = brentq(f_off, 0.01, 5.0, xtol=1e-4)
     cfg["latency"]["l_off"] = l_off
-    print(f"l_off = {l_off:.4f} s  ->  Priority rule latency "
-          f"{mean_latency(PriorityRule(), cfg):.3f} s (target {TARGET_PRIORITY})")
+    lat_proxy = mean_latency(NGSACProxy(), cfg)
+    lat_prio = mean_latency(PriorityRule(), cfg)
+    print(f"l_off = {l_off:.4f} s  ->  NG-SAC-M proxy latency {lat_proxy:.3f} s "
+          f"(target {TARGET_NGSAC})")
+    print(f"Check: priority rule latency {lat_prio:.3f} s ([9]: {CHECK_PRIORITY})")
 
     RESULTS.mkdir(exist_ok=True)
     out = {"l_loc": l_loc, "l_off": l_off,
-           "targets": {"no_offloading": TARGET_NO_OFFLOAD, "priority_rule": TARGET_PRIORITY},
+           "targets": {"no_offloading": TARGET_NO_OFFLOAD, "ngsac_proxy": TARGET_NGSAC},
+           "checks": {"priority_rule": {"ours": lat_prio, "ref_9": CHECK_PRIORITY}},
+           "fitted": {"no_offloading": lat_no, "ngsac_proxy": lat_proxy},
+           "proxy": {"p_local": NGSACProxy.P_LOCAL, "servers": "uniform", "seed": 0},
+           "decision": "D2 revised in Step 2e (2026-11-11)",
            "seeds": list(CAL_SEEDS), "scenario": "Normal"}
     (RESULTS / "latency_calibration.json").write_text(json.dumps(out, indent=2))
     print(f"Saved {RESULTS / 'latency_calibration.json'}")

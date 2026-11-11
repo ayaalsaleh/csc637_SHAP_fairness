@@ -1,5 +1,8 @@
 """Run No Offloading and the priority rule on all 4 scenarios x 30 runs.
 
+Also runs the calibration-only NG-SAC-M proxy (agents.rules.NGSACProxy) as a
+check against [9]'s NG-SAC-M row (method "ngsac_proxy"; not a baseline).
+
 Saves one Parquet log per (method, scenario) in results/logs/ and prints a
 summary table (mean over the 30 runs).
 
@@ -10,7 +13,7 @@ import argparse
 
 import pandas as pd
 
-from agents import BASELINES
+from agents import BASELINES, CALIBRATION
 from env.config import RESULTS, load_config
 from experiments.runner import EVAL_SEEDS, SCENARIOS, evaluate
 from fairness import summarize
@@ -33,7 +36,7 @@ def main():
     logdir.mkdir(parents=True, exist_ok=True)
 
     tables = []
-    for name, cls in BASELINES.items():
+    for name, cls in {**BASELINES, **CALIBRATION}.items():
         logs = evaluate(cls(), seeds=seeds, cfg=cfg)
         for sc, g in logs.groupby("scenario"):
             g.to_parquet(logdir / f"{name}_seed0_{sc}.parquet", index=False)

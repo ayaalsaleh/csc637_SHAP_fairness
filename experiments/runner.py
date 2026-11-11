@@ -11,6 +11,8 @@ def run_shift(env, policy, seed, scenario):
     obs, _ = env.reset(seed=seed, options={"scenario": scenario})
     rows, done = [], False
     while not done:
+        if env.mode == "host" and hasattr(policy, "migrate"):
+            obs = env.pre_step(policy.migrate(obs))
         a = policy.act(obs, env)
         obs, _, done, _, rec = env.step(a)
         rows.append(rec)

@@ -1,3 +1,3 @@
-from .rules import BASELINES, NoOffloading, PriorityRule
+from .rules import BASELINES, CALIBRATION, NGSACProxy, NoOffloading, PriorityRule
 
-__all__ = ["BASELINES", "NoOffloading", "PriorityRule"]
+__all__ = ["BASELINES", "CALIBRATION", "NGSACProxy", "NoOffloading", "PriorityRule"]

@@ -1,10 +1,26 @@
 {
   "l_loc": 1.3553658895137695,
-  "l_off": 0.64022673231372,
+  "l_off": 0.40733258275688716,
   "targets": {
     "no_offloading": 0.834,
-    "priority_rule": 0.768
+    "ngsac_proxy": 0.62
   },
+  "checks": {
+    "priority_rule": {
+      "ours": 0.7079039258402671,
+      "ref_9": 0.768
+    }
+  },
+  "fitted": {
+    "no_offloading": 0.8340000000000002,
+    "ngsac_proxy": 0.6200000000000001
+  },
+  "proxy": {
+    "p_local": 0.113,
+    "servers": "uniform",
+    "seed": 0
+  },
+  "decision": "D2 revised in Step 2e (2026-11-11)",
   "seeds": [
     1000,
     1001,

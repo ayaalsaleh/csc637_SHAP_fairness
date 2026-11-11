@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSC637 Project Plan</title>
+<style>
+:root{--bg:#F4F6F7;--paper:#FFFFFF;--ink:#14232A;--muted:#5A6B72;--line:#D6DEE2;--soft:#EAF0F2;--accent:#0B6B76;--urgent:#B8302B;--alert:#B87405;--ok:#3A8250}
+@media (prefers-color-scheme: dark){:root{--bg:#0E171B;--paper:#152329;--ink:#E3EBEE;--muted:#98A9B0;--line:#283A42;--soft:#1B2C34;--accent:#52B7C3;--urgent:#EE6560;--alert:#EDAE3C;--ok:#6CC07E;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px max(16px,env(safe-area-inset-left,0px))}
+main{max-width:960px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:28px clamp(16px,4vw,40px) 40px}
+h1{font-size:1.9rem;margin:0 0 4px;line-height:1.15}
+h2{font-size:1.3rem;margin:34px 0 10px;padding-top:14px;border-top:2px solid var(--line);color:var(--accent)}
+h3{font-size:1.05rem;margin:20px 0 6px}
+p,li{max-width:78ch}
+.sub{color:var(--muted);margin:0 0 14px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;margin:10px 0 0;padding:12px 14px;background:var(--soft);border-radius:8px}
+.toc a{color:var(--accent);text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.box{background:var(--soft);border-left:4px solid var(--accent);padding:10px 14px;border-radius:0 8px 8px 0;margin:10px 0}
+.box.warn{border-left-color:var(--alert)}
+.box.red{border-left-color:var(--urgent)}
+code,.mono{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-size:.9em}
+.tbl{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+td.c{text-align:center}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid currentColor;margin-left:4px;vertical-align:1px}
+.ng{color:#6B5BA8} .must{color:var(--ok)} .nice{color:var(--muted)} .ours{color:var(--accent)} .todo{color:var(--alert)} .done{color:var(--ok)}
+ol,ul{padding-left:22px} li{margin:3px 0}
+.formula{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:8px 12px;border-radius:6px;overflow-x:auto;white-space:nowrap}
+footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
+@media print{body{background:#fff;padding:0}main{border:0}h2{break-after:avoid}table{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<h1>CSC637 Project Plan: SHAP-Guided Fairness for Healthcare IoT Offloading</h1>
+<p class="sub">Aya Al Saleh &amp; Nakhoul Nehra · Supervisor: Dr. Nadine Abbas · Last updated Oct 18, 2026 · Milestone 2 due Oct 20 · Final paper, poster, presentation and code due Nov 29</p>
+<nav class="toc">
+ <a href="#s1">1 Summary</a><a href="#s2">2 Method</a><a href="#s3">3 Metrics</a><a href="#s4">4 Guardrails</a>
+ <a href="#s5">5 How we prove it</a><a href="#s6">6 Ablations</a><a href="#s7">7 Experiments</a><a href="#s8">8 Compute</a>
+ <a href="#s9">9 Novelty</a><a href="#s10">10 Risks</a><a href="#s11">11 Timeline</a>
+ <a href="#s16">12 Environment spec</a><a href="#s17">13 Agents &amp; baselines</a><a href="#s18">14 Steps A–C spec</a>
+ <a href="#s19">15 Logging</a><a href="#s20">16 Code layout</a><a href="#s21">17 Decisions to confirm</a>
+ <a href="#s13">18 Vocabulary</a><a href="#s14">19 Table I rules</a><a href="#s15">20 Status</a>
+</nav>
+<div class="box"><b>How to read the spec sections (12–17).</b> Every value is tagged <span class="tag ng">NG-SAC-M</span> (taken from the benchmark paper, with its table or equation) or <span class="tag ours">ours</span> (a setting the benchmark does not report, chosen by us and documented in the paper's Simulation setup). Code must use exactly these values; any change is agreed by both of us and noted here.</div>
+
+<h2 id="s1">1 · The plan in one paragraph</h2>
+<p><b>Problem.</b> NG-SAC-M (Bouchemal et al., <i>Computer Networks</i> 287, 2026) is a soft actor-critic agent that offloads healthcare messages from staff devices to 5 servers. In its 8-hour shift (Table 13) it delivers <b>72.8%</b> of all messages on time but only <b>39.7%</b> of <b>Urgent</b> ones, while a simple priority rule reaches <b>76.5%</b>. Its variant without migration, NG-SAC, shows 60.7% vs 29.4%. With no offloading, urgent ≈ overall (33.8% vs 31.9%), so the gap is created by the learned policy.</p>
+<div class="box"><b>Research question.</b> Can a SHAP-guided reward adjustment help NG-SAC-M meet the target on-time delivery rate of each clinical urgency class (Informative, Alert, Urgent) more fairly, measured by CTFI and priority inversions, compared with the original NG-SAC-M, a static fairness penalty and a priority-based rule, without unacceptable losses in energy, latency, overall delivery, or fairness across devices and patients?</div>
+
+<h2 id="s2">2 · What we do, step by step (matches paper Section IV)</h2>
+<div class="tbl"><table>
+<tr><th>Step</th><th>Input</th><th>Algorithm</th><th>Output</th></tr>
+<tr><td><b>A · Class-level fairness measurement</b> <span class="tag ours">ours</span></td><td>System model; NG-SAC-M hyperparameters; static penalty and priority rule</td><td>Re-implement and train NG-SAC-M and baselines; run 4 scenarios × 30 evaluation runs; log every message; set θ<sub>k</sub> per scenario from the baselines; compute q<sub>k</sub>, Jain, CTFI, inversions, guardrails</td><td>θ<sub>k</sub>; policy π₀ with its fairness profile; states labeled on time / late</td></tr>
+<tr><td><b>B · SHAP-based shortfall analysis</b> <span class="tag ours">ours</span></td><td>π₀ and its labeled states</td><td>DeepSHAP on π₀(a<sub>i</sub>|s<sub>i</sub>); attribution gap Δ<sub>k,f</sub> late vs on time per class; keep features stable across seeds</td><td>F*<sub>k</sub>, weights ω<sub>k,f</sub>, on-time means x̄<sub>k,f</sub></td></tr>
+<tr><td><b>C · SHAP-guided reward adjustment</b> <span class="tag ours">ours</span></td><td>F*<sub>k</sub>, ω, x̄, θ<sub>k</sub>, benchmark reward r′</td><td>r̃ = r′ + F<sup>SHAP</sup>; retrain with π₀'s settings; choose β on validation runs; guardrail check</td><td>Adjusted policy π*, evaluated on CTFI, energy, QoE</td></tr>
+</table></div>
+<p>Our numbers come from <b>our</b> re-implementation; the paper's numbers are motivation and a trend check only. Authors were contacted Oct 15 (email + ResearchGate); we go ahead without them after about Oct 22.</p>
+
+<h2 id="s3">3 · Metrics</h2>
+<h3>QoE (our operational measures)</h3>
+<ul><li>Per-message latency L<sub>i</sub>.</li><li>On-time delivery: delivered and L<sub>i</sub> &lt; τ<sub>max</sub> = <b>700 ms</b>, one deadline for all classes <span class="tag ng">NG-SAC-M §6.3.2</span>.</li></ul>
+<h3>Fairness: urgency-class target satisfaction</h3>
+<ul>
+<li>Classes from the health severity score: Informative (HSS &lt; 0.3), Alert (0.3–0.7), Urgent (≥ 0.7) <span class="tag ng">Eq. 2–3</span>.</li>
+<li><b>D<sub>k</sub></b> = on-time delivery rate of class k; every generated message stays in the denominator.</li>
+<li><b>θ<sub>k</sub></b> = target on-time delivery rate: best class-k rate among NG-SAC-M, the static penalty and the priority rule <b>in our rebuild</b>, set <b>per scenario</b> and fixed before our method is trained. Sensitivity check with stricter targets (E8).</li>
+<li><b>q<sub>k</sub></b> = min(D<sub>k</sub> / θ<sub>k</sub>, 1) (renamed from s<sub>k</sub> to avoid a clash with the state <b>s</b>).</li>
+</ul>
+<h3>CTFI: Clinical Target Fairness Index <span class="tag ours">proposed contribution</span></h3>
+<div class="formula">CTFI = J(q) · min<sub>k</sub> q<sub>k</sub> ,&nbsp;&nbsp; J(q) = (Σ q<sub>k</sub>)² / (3 · Σ q<sub>k</sub>²)</div>
+<ul>
+<li>Range 0–1; equals 1 <b>only</b> when every class meets its target; cannot be inflated by all classes failing equally.</li>
+<li>Why Jain alone fails: (1, 1, 0.52) gives Jain 0.93; CTFI gives 0.48. (0.7, 0.7, 0.7) gives Jain 1.00; CTFI gives 0.70.</li>
+<li>Always reported with each q<sub>k</sub> and priority inversions. Never alone.</li>
+</ul>
+<h3>Priority inversion</h3>
+<p>D<sub>U</sub> &lt; D<sub>A</sub> or D<sub>A</sub> &lt; D<sub>I</sub>, same deadline and scenario. Reported separately from CTFI.</p>
+<h3>Two metric groups (reported for every method)</h3>
+<div class="tbl"><table>
+<tr><th>Group</th><th>Metrics</th><th>Why</th></tr>
+<tr><td>Benchmark's own</td><td>Overall delivery (MDR), <b>urgent delivery</b>, energy per task, mean latency, Jain on server load, service continuity</td><td>Winning on NG-SAC-M's own measures cannot be called circular</td></tr>
+<tr><td>Ours</td><td>CTFI, q<sub>k</sub>, min q<sub>k</sub>, priority inversions, device and patient guardrails</td><td>Shows what existing metrics miss</td></tr>
+</table></div>
+
+<h2 id="s4">4 · Guardrails: devices and patients</h2>
+<ul>
+<li><b>Device guardrail:</b> Jain's index of on-time delivery across the 3 device types; a message is attributed to the type of the device that handled it.</li>
+<li><b>Patient guardrail:</b> Jain's index of on-time delivery across the P = 50 patients, plus delivery per patient condition. The simulation tags each message with its patient; the agent never sees it.</li>
+<li><b>Rule, fixed in advance:</b> neither guardrail may drop more than <b>5%</b> below NG-SAC-M.</li>
+<li><b>If broken:</b> add a penalty active only while the guardrail is violated, retrain, report both versions.</li>
+</ul>
+
+<h2 id="s5">5 · How we prove we did better</h2>
+<ol>
+<li><b>Same simulation for everyone:</b> same scenarios, seeds, patients, environment settings.</li>
+<li><b>Win on the benchmark's own metrics too</b>, not only on CTFI.</li>
+<li><b>Success criteria fixed before running:</b> Urgent delivery and CTFI significantly higher than NG-SAC-M; energy and latency within <b>10%</b>; guardrails within <b>5%</b>.</li>
+<li><b>Baselines:</b> NG-SAC-M, static fairness penalty (same β grid), priority rule. No offloading and DQN are reference points.</li>
+<li><b>Ablations</b> prove the SHAP selection matters (section 6).</li>
+<li><b>Statistics:</b> 3 training seeds × 30 evaluation runs; mean ± std; Welch t-tests with Holm–Bonferroni on seed means (as in the paper), plus run-level tests over the 90 runs as a secondary check, since 3 seed means give low power.</li>
+</ol>
+
+<h2 id="s6">6 · Ablations: is it SHAP, or any penalty?</h2>
+<p>All versions use the same environment, seeds and β grid, so ours cannot win by pushing harder.</p>
+<div class="tbl"><table>
+<tr><th>Version</th><th>Feature factor in F<sup>SHAP</sup></th><th>Tests</th></tr>
+<tr><td>V0 · NG-SAC-M</td><td>no extra term</td><td>starting point</td></tr>
+<tr><td>V1 · no feature condition</td><td>Σω|x−x̄| replaced by its mean over π₀'s late messages (a constant)</td><td>is the adaptive (1−q<sub>k</sub>) penalty alone enough?</td></tr>
+<tr><td>V2 · random feature</td><td>one feature drawn at random per seed, ω = 1</td><td>does <i>which</i> feature matter?</td></tr>
+<tr><td>V3 · all features</td><td>all 16 features, equal ω = 1/16</td><td>does <i>selecting</i> features matter?</td></tr>
+<tr><td><b>V4 · ours</b></td><td>F*<sub>k</sub> with SHAP weights</td><td>our method</td></tr>
+</table></div>
+<ul><li>V4 beats V1–V3: SHAP targeting is what helps.</li><li>V4 ≈ V1: SHAP adds nothing beyond the adaptive penalty; report it honestly.</li><li>V4 beats V1 but not V2: targeting helps but SHAP picks the wrong features; investigate.</li></ul>
+
+<h2 id="s7">7 · Experiments for the final paper</h2>
+<p>E1 our system is credible → E2 the problem exists → E3 where it comes from → E4 we fix it → E5 SHAP is what fixes it → E6 nothing else broke.</p>
+<div class="tbl"><table>
+<tr><th>#</th><th>Question</th><th>Setup</th><th>Shown as</th><th></th></tr>
+<tr><td>E1</td><td>Does our rebuild behave like NG-SAC-M?</td><td>NG-SAC-M vs no offloading, priority rule, DQN; Normal scenario; compare with paper Tables 6 and 13</td><td>Table next to the paper's values (trends)</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E2</td><td>Do Urgent messages get worse service?</td><td>NG-SAC-M, 4 scenarios</td><td>Bars per class vs overall; CTFI, q<sub>k</sub>, inversions</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E3</td><td>Which features are associated with late messages?</td><td>Step B on π₀</td><td>Δ<sub>k,f</sub> bar chart per class</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E4</td><td>Does the adjustment work, and at what cost?</td><td>Ours vs NG-SAC-M, static penalty, priority rule; 4 scenarios; 3 × 30</td><td>Main table ± std, significance</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E5</td><td>Is it SHAP or any penalty?</td><td>V1–V4</td><td>Bars: CTFI, Urgent delivery per version</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E6</td><td>Did unfairness move to devices or patients?</td><td>All methods</td><td>Guardrail table vs 5% margin</td><td><span class="tag must">must</span></td></tr>
+<tr><td>E7</td><td>Does the gain hold as clinical load rises?</td><td>Normal → Mass Casualty</td><td>Line chart per method</td><td><span class="tag nice">nice</span></td></tr>
+<tr><td>E8</td><td>Do conclusions change with stricter targets?</td><td>θ<sub>k</sub> vs θ<sub>k</sub>+0.05</td><td>Small table</td><td><span class="tag nice">nice</span></td></tr>
+<tr><td>E9</td><td>How much energy does fairness cost?</td><td>All methods</td><td>Scatter: energy vs CTFI</td><td><span class="tag nice">nice</span></td></tr>
+<tr><td>E10</td><td>Is it light enough for staff devices?</td><td>Timing</td><td>Inference time per decision; offline SHAP time</td><td><span class="tag nice">nice</span></td></tr>
+</table></div>
+
+<h2 id="s8">8 · Compute</h2>
+<ul>
+<li>One training run = 300 episodes × 500 steps = 150,000 decisions × 4 updates (batch 512) = <b>600,000 updates</b>. Authors: 70–80 min per run on an RTX 5080; Colab/Kaggle similar or a bit slower; laptop CPU 3–5 h.</li>
+<li>Trained versions: NG-SAC-M, static penalty, DQN, V1, V2, V3, V4 = 7 × 3 seeds ≈ <b>21 runs ≈ 21–30 GPU-hours</b>, plus β selection (≈ 4 short runs per method that uses β).</li>
+<li>No offloading and the priority rule need no training.</li>
+<li>Development uses short runs (20–30 episodes). Full runs only once the code is frozen (tag it in git).</li>
+</ul>
+<h2 id="s9">9 · Novelty (scoped claims only)</h2>
+<div class="box">Paper claim: "the reviewed studies do not use SHAP explanations to identify service shortfalls across clinical urgency classes or to guide reward corrections." Never write "no study".</div>
+<p>Filtering the 16 reviewed studies (verified Table I): 16 → healthcare IoT 13 → urgency-aware 5 → fairness measured 2 (NG-SAC-M, Taj) → fairness enforced 1 (Taj) → XAI on the offloading agent 0 → XAI-guided correction: our work only.</p>
+<div class="tbl"><table>
+<tr><th>Closest work</th><th>Does</th><th>Does not</th></tr>
+<tr><td>Hu et al. 2025</td><td>SHAP on an offloading policy + Jain's index</td><td>Never links them; vehicular; SHAP only after training</td></tr>
+<tr><td>Liu et al. 2025</td><td>Minimum success rate per device</td><td>Not per urgency class; no explanation</td></tr>
+<tr><td>Kumaran et al. 2026</td><td>Response time per priority level</td><td>No targets, no fairness measure, no explanation</td></tr>
+<tr><td>NG-SAC-M 2026</td><td>Reports urgent-only delivery</td><td>No class targets; accepts low fairness; no explanation</td></tr>
+<tr><td>RSA2C, ICML 2026 (not yet cited)</td><td>SHAP guides actor-critic training</td><td>Robot control; no fairness, no offloading</td></tr>
+</table></div>
+
+<h2 id="s10">10 · Risks and fallbacks</h2>
+<div class="tbl"><table>
+<tr><th>Risk</th><th>Plan</th></tr>
+<tr><td>Urgent gap does not appear in our rebuild</td><td>Prototype first; implement the +0.3 urgent bonus exactly as written; test all 4 scenarios. <b>Checkpoint Nov 1:</b> if still no gap, device-type fairness becomes the main story.</td></tr>
+<tr><td>Migration network too slow to build</td><td>Apply the method to <b>NG-SAC</b> (authors' own variant without migration; gap 29.4% vs 60.7%). About 10 sentences change in the paper.</td></tr>
+<tr><td>"You just added a penalty"</td><td>Ablations V1–V3 at the same strength (section 6).</td></tr>
+<tr><td>"You win on your own metric"</td><td>Also win on the benchmark's own metrics; success criteria fixed in advance (section 5).</td></tr>
+<tr><td>Fixing urgent hurts devices or patients</td><td>Guardrails with a 5% rule; fix term if broken (section 4).</td></tr>
+<tr><td>SHAP noisy on SAC policies</td><td>Average over seeds; explain action probabilities.</td></tr>
+<tr><td>Missing environment details</td><td>Fill with documented assumptions; call it a re-implementation; match trends.</td></tr>
+</table></div>
+
+<h2 id="s11">11 · Timeline and checkpoints</h2>
+<div class="tbl"><table>
+<tr><th>Dates</th><th>Work</th><th>Done when</th></tr>
+<tr><td>Oct 18–20</td><td>Finish and submit Milestone 2. <b>No coding before submission.</b></td><td>Report submitted</td></tr>
+<tr><td>Oct 21–24</td><td>Environment (patients, devices, servers, latency, energy, failures), No offloading, priority rule; latency calibration (section 12.6)</td><td>No offloading ≈ 0.834 s; priority rule ≈ 0.768 s; Urgent MDR of priority rule clearly above No offloading</td></tr>
+<tr><td>Oct 25–Nov 1</td><td>NG-SAC-M (discrete SAC + Nash critic + shaping + migration net), DQN; short runs, then 3 full seeds</td><td>E1 table filled</td></tr>
+<tr><td><b>Nov 1</b></td><td><b>Go / no-go:</b> does NG-SAC-M serve Urgent clearly worse (D<sub>U</sub> at least 10 points below the priority rule, or an inversion) in at least two scenarios?</td><td>Yes → continue. No → device-type fairness becomes the main story; if migration is the blocker, switch to NG-SAC</td></tr>
+<tr><td>Nov 2–8</td><td>Step A metrics module and θ<sub>k</sub>; Step B SHAP (E2, E3)</td><td>F*<sub>k</sub>, ω, x̄ saved per class</td></tr>
+<tr><td>Nov 9–15</td><td>Step C, static penalty, V1–V3; β selection on validation seeds; full runs</td><td>All 7 trained versions × 3 seeds finished</td></tr>
+<tr><td>Nov 16–18</td><td>Evaluation E4–E6, statistics, guardrail check (retrain with guardrail term if needed)</td><td>Main tables final</td></tr>
+<tr><td>Nov 19–24</td><td>Optional E7–E10, figures</td><td>Figures final</td></tr>
+<tr><td>Nov 25–29</td><td>Final paper (6 pages), poster, presentation; code README; references folder</td><td>All deliverables submitted</td></tr>
+</table></div>
+
+<h2 id="s16">12 · Environment specification</h2>
+<h3>12.1 Time and scenarios</h3>
+<ul>
+<li>One shift = T = 500 steps, 1 step ≈ 1 minute (≈ 8.3 h) <span class="tag ng">§5.2</span>. One message is generated per step <span class="tag ours">ours</span>.</li>
+<li>Four scenarios <span class="tag ng">Table 4</span>: Normal (Urgent 5%, Alert 15%, Normal-condition patients 60%), Flu Outbreak (12 / 30 / 35), COVID Wave (25 / 45 / 15), Mass Casualty (40 / 50 / 5).</li>
+<li>Table 4 gives Urgent and Alert message shares plus the share of Normal-condition patients. We assign patient conditions so that the <b>generated</b> class shares match these targets within ±2 points, calibrated once by simulation (100k samples) and frozen <span class="tag ours">ours</span>.</li>
+</ul>
+<h3>12.2 Patients and vital signs</h3>
+<ul>
+<li>P = 50 patients <span class="tag ours">ours</span>; each step's message comes from a patient drawn uniformly at random.</li>
+<li>Each patient has one condition for the whole shift. Vitals per message are drawn from a multivariate normal with the condition's μ, σ <span class="tag ng">Table 3</span> and correlation R: HR–SpO<sub>2</sub> −0.304, HR–SBP 0.081, SpO<sub>2</sub>–SBP −0.018 <span class="tag ng">§5.1</span>. SpO<sub>2</sub> is clipped to ≤ 100.</li>
+</ul>
+<div class="tbl"><table>
+<tr><th>Condition</th><th>HR (bpm)</th><th>SpO<sub>2</sub> (%)</th><th>SBP (mmHg)</th></tr>
+<tr><td>Normal</td><td>73.5 ± 12</td><td>97.8 ± 1.2</td><td>122 ± 15</td></tr>
+<tr><td>Arrhythmia</td><td>95 ± 22</td><td>94.5 ± 2.5</td><td>132 ± 16</td></tr>
+<tr><td>Hypoxia</td><td>92 ± 10</td><td>88.5 ± 4</td><td>128 ± 14</td></tr>
+<tr><td>Hypertension</td><td>84 ± 8</td><td>96.5 ± 1.5</td><td>162 ± 20</td></tr>
+<tr><td>Sepsis</td><td>108 ± 16</td><td>90 ± 4.5</td><td>92 ± 22</td></tr>
+<tr><td>Bradycardia</td><td>48 ± 7</td><td>95.5 ± 2</td><td>108 ± 14</td></tr>
+<tr><td>Tachycardia</td><td>125 ± 18</td><td>95 ± 2</td><td>142 ± 18</td></tr>
+<tr><td>Resp. Distress</td><td>102 ± 14</td><td>83 ± 6</td><td>132 ± 16</td></tr>
+</table></div>
+<ul><li>HSS and class: paper Eq. (1) and thresholds 0.3 / 0.7 <span class="tag ng">Eq. 2–3</span>.</li>
+<li>Computational complexity c<sub>i</sub> ~ U[0.5, 1.5] per message <span class="tag ours">ours</span>; it scales the base latencies (see decision D1 in section 17).</li></ul>
+
+<h3>12.3 Devices</h3>
+<div class="tbl"><table>
+<tr><th>Type</th><th>Share of N = 50</th><th>Battery</th><th>CPU speed v</th><th>Drain</th></tr>
+<tr><td>Smartphone</td><td>1/3</td><td>3,000 mAh</td><td>1.0×</td><td>20 %/h</td></tr>
+<tr><td>Tablet</td><td>1/3</td><td>5,000 mAh</td><td>1.5×</td><td>12 %/h</td></tr>
+<tr><td>Laptop</td><td>1/3</td><td>8,000 mAh</td><td>2.5×</td><td>7.5 %/h</td></tr>
+</table></div>
+<ul>
+<li>Capacities and CPU speeds <span class="tag ng">§3.3</span>. The paper states 20 %/h drain and that smartphones fail around step 200, tablets around 300 and laptops may survive; we reproduce this by scaling 20 %/h by 3000 / capacity <span class="tag ours">ours</span>. Type shares <span class="tag ours">ours</span>.</li>
+<li>Initial battery ~ U[40, 100] % <span class="tag ours">ours</span>; no recharging; a device at 0 % is dead for the rest of the shift <span class="tag ng">§5.2</span>.</li>
+<li>Connectivity: C<sub>0</sub> ~ U[70, 90] % until t/T = 0.6, then decays toward C<sub>min</sub> ~ U[30, 50] % <span class="tag ng">Eq. 14</span>.</li>
+<li>Storage: initial U[20, 60] %, +0.05 % per message processed locally <span class="tag ours">ours</span>.</li>
+<li>Weak device = battery &lt; 20 % or storage &gt; 80 % or connectivity &lt; 50 % <span class="tag ng">§3.3</span>.</li>
+</ul>
+<h3>12.4 Host, migration and message handling</h3>
+<ul>
+<li><b>NG-SAC-M:</b> one agent per shift on one host. Each step, the migration net decides first; migration also happens if the host is weak. Target: random among top-3 devices by U<sub>j</sub> = 0.5·B/100 + 0.3·(1 − S/100) + 0.2·C/100 <span class="tag ng">Eq. 4</span>. Overhead T<sub>mig</sub> ~ U[150, 200] ms and E<sub>mig</sub> = 0.3 mJ, charged to the message handled in that step.</li>
+<li><b>Methods without migration</b> (No offloading, priority rule, DQN, NG-SAC): each message is handled by the device of a staff member drawn uniformly among the N devices; a dead device drops the message <span class="tag ours">ours</span>, matching the paper's "progressively lose available devices".</li>
+<li><b>Undelivered</b> if the handling device is dead (and did not migrate), its connectivity is &lt; 50 %, or the message is still unprocessed at the end of the shift <span class="tag ng">MDR, Eq. 17</span> + last case <span class="tag ours">ours</span>.</li>
+</ul>
+<h3>12.5 Servers, latency and energy</h3>
+<ul>
+<li>5 servers: latency factors λ = 0.7, 0.85, 1.0, 1.2, 1.5 and capacities c = 3, 5, 8, 10, 12 <span class="tag ng">§3.4</span>.</li>
+<li>Load n<sub>j</sub> = tasks sent to server j in the last 10 steps (sliding window) <span class="tag ours">ours</span>.</li>
+<li>Latency (paper Eq. 2): local ℓ<sub>loc</sub>·c<sub>i</sub>/v; offloaded ℓ<sub>off</sub>·c<sub>i</sub>·λ<sub>j</sub>·(1 + 0.2 n<sub>j</sub>); plus T<sub>mig</sub> if migrating.</li>
+<li>Full server (n<sub>j</sub> ≥ c<sub>j</sub>): the task is queued, adding (n<sub>j</sub> − c<sub>j</sub> + 1)·ℓ<sub>off</sub>·λ<sub>j</sub> waiting time <span class="tag ours">ours</span>.</li>
+<li>Energy (paper Eq. 3): E<sub>loc</sub> = 5.0 mJ; offload E<sub>j</sub>(1 + 0.2 n<sub>j</sub>) with E<sub>j</sub> = 0.8 mJ for all servers <span class="tag ng">Table 5, Eq. 5</span>; + E<sub>mig</sub>.</li>
+<li>Reward r <span class="tag ng">Eq. 10–11</span>; shaping F<sup>Nash</sup> = w(γΨ(s′) − Ψ(s)), Ψ = −Φ, Φ = Σ<sub>j</sub>Σ<sub>k≤n<sub>j</sub></sub>E<sub>j</sub>(1 + 0.2k) <span class="tag ng">Eq. 1, 6, 9</span>.</li>
+</ul>
+<h3>12.6 Latency calibration (two-step, before any training)</h3>
+<ol>
+<li><b>ℓ<sub>loc</sub></b>: run No offloading (no training needed) and set ℓ<sub>loc</sub> so the mean latency is 0.834 s (paper Table 6).</li>
+<li><b>ℓ<sub>off</sub></b> (revised in Step 2e, Nov 11): run a training-free NG-SAC-M proxy (11.3 % local, 88.7 % offloaded to a uniformly drawn server; Table 6 offload share) and set ℓ<sub>off</sub> so its mean latency is 0.62 s (Table 6). Was: fit on the priority rule's 0.768 s, which left heavy offloading too slow.</li>
+<li><b>Checks</b>: the priority rule's latency (vs 0.768 s) and, after training, NG-SAC-M's latency (vs 0.62 s). We report the gaps; we do not re-tune on them.</li>
+</ol>
+<p class="box warn">This calibrates on two training-free policies, so it needs no train-and-tune loop. It matches the paper text ("0.834 s No Offloading and 0.62 s NG-SAC-M"), with the NG-SAC-M target met by a proxy (decision D2).</p>
+<h3>12.7 State (16 features, all scaled to [0, 1] by known ranges)</h3>
+<p>Host: battery, storage, connectivity, CPU speed (÷2.5), device type (0, 0.5, 1). Message: class (0, 0.5, 1), complexity ((c − 0.5)/1), HSS. Servers: n<sub>j</sub>/c<sub>j</sub> clipped to 1. Network: average battery, share of weak devices, average server utilization <span class="tag ng">§4.2</span>, scaling <span class="tag ours">ours</span>.</p>
+
+<h2 id="s17">13 · Agents and baselines</h2>
+<h3>13.1 NG-SAC-M</h3>
+<div class="tbl"><table>
+<tr><th>Item</th><th>Value</th><th>Source</th></tr>
+<tr><td>Algorithm</td><td>Discrete SAC, twin critics; critics take (s, Φ) = 17 inputs; critic loss + λE[Φ²]</td><td><span class="tag ng">Eq. 7–8</span></td></tr>
+<tr><td>Networks</td><td>2 hidden layers × 256, ReLU + LayerNorm, PyTorch default init</td><td><span class="tag ng">Table 5, §5.2</span>; layer count <span class="tag ours">ours</span></td></tr>
+<tr><td>Optimiser</td><td>Adam, lr 3×10⁻⁴; batch 512; buffer 2×10⁵; UTD 4; warm-up 512 transitions</td><td><span class="tag ng">Table 5</span></td></tr>
+<tr><td>Discount, soft update, entropy</td><td>γ 0.99, τ 0.005, α 0.2 fixed</td><td><span class="tag ng">Table 5</span></td></tr>
+<tr><td>Nash terms</td><td>λ = 0.15, w = 0.3</td><td><span class="tag ng">Table 5</span></td></tr>
+<tr><td>Gradient clipping</td><td>Critic 1.0, actor 0.5</td><td><span class="tag ng">§5.2</span></td></tr>
+<tr><td>Migration net</td><td>Same 16-feature input, 2 outputs, BCE with label 1 when battery &lt; 30 % or connectivity &lt; 50 %; trained jointly</td><td><span class="tag ng">Eq. 12</span></td></tr>
+<tr><td>Training</td><td>300 episodes × 500 steps; the scenario cycles Normal → Flu → COVID → Mass Casualty episode by episode (75 each)</td><td>episodes <span class="tag ng">Table 5</span>; scenario cycling <span class="tag ours">ours</span></td></tr>
+<tr><td>Seeds</td><td>Training seeds 0, 1, 2; evaluation seeds 42–71 (30 runs per scenario); validation seeds 100–109</td><td>eval seeds <span class="tag ng">§5.2</span>; rest <span class="tag ours">ours</span></td></tr>
+</table></div>
+<h3>13.2 Baselines and references</h3>
+<div class="tbl"><table>
+<tr><th>Method</th><th>Definition</th><th>Role</th></tr>
+<tr><td>No offloading</td><td>Every message processed locally</td><td>reference; latency calibration</td></tr>
+<tr><td>Priority-based rule</td><td>Urgent and Alert messages go to the least-loaded available server; Informative messages are processed locally <span class="tag ng">§5.3</span></td><td>baseline; latency calibration; θ<sub>k</sub></td></tr>
+<tr><td>DQN</td><td>Double DQN, target net updated every 1,000 steps, ε from 1 to 0.05 over the first half of training, same network size and reward r (no shaping)</td><td>reference (E1); details <span class="tag ours">ours</span></td></tr>
+<tr><td>Static fairness penalty</td><td>NG-SAC-M with F<sup>static</sup> = −β<sub>s</sub>·w<sub>k</sub> for every late message, fixed class weights w = (I 0.25, A 0.5, U 1.0), no feature condition, no (1 − q<sub>k</sub>) factor; β<sub>s</sub> chosen on the same grid and rule as β</td><td>baseline; θ<sub>k</sub> <span class="tag ours">ours</span></td></tr>
+<tr><td>NG-SAC</td><td>NG-SAC-M without the migration network</td><td>fallback only (section 10)</td></tr>
+</table></div>
+
+<h2 id="s18">14 · Steps A–C implementation spec</h2>
+<h3>Step A</h3>
+<ul>
+<li>θ<sub>k</sub> per scenario = max over {NG-SAC-M, static penalty, priority rule} of the class-k mean D<sub>k</sub> over 3 seeds × 30 runs. Saved to <code>results/theta.json</code> and frozen.</li>
+<li>CTFI, q<sub>k</sub>, inversions and both guardrails computed per run, then averaged per seed.</li>
+</ul>
+<h3>Step B</h3>
+<ul>
+<li><code>shap.DeepExplainer</code> on the actor's softmax, taking the column of the action actually chosen.</li>
+<li>Background: 256 states from π₀'s evaluation logs, stratified by class. Explained: up to 1,000 late and 1,000 on-time messages per class per seed, pooled over the 4 scenarios.</li>
+<li>Δ<sub>k,f</sub> = mean φ over late − mean φ over on-time. F*<sub>k</sub> = features in the top 3 by |Δ<sub>k,f</sub>| in at least 2 of the 3 seeds (if fewer than 2 qualify, take the top 3 by mean rank). ω<sub>k,f</sub> = mean |Δ<sub>k,f</sub>| normalised to sum to 1. x̄<sub>k,f</sub> = mean scaled value over on-time class-k messages.</li>
+<li>Saved to <code>results/shap_selection.json</code>, with plots for E3.</li>
+</ul>
+<h3>Step C</h3>
+<ul>
+<li>F<sup>SHAP</sup><sub>i</sub> = −β(1 − q<sub>k</sub>)Σ<sub>f∈F*<sub>k</sub></sub>ω<sub>k,f</sub>|x<sub>i,f</sub> − x̄<sub>k,f</sub>| for late messages, 0 otherwise; added to r′ at the step the message is handled.</li>
+<li>q<sub>k</sub> during training: on-time share of the last 200 class-k messages (reset each episode, starts at 1), compared with that episode's scenario θ<sub>k</sub>.</li>
+<li>β grid {0.05, 0.1, 0.2, 0.5}, selected on validation seeds 100–109: highest CTFI with energy and latency within +10 % of NG-SAC-M. The same grid and rule apply to β<sub>s</sub> and to V1–V3.</li>
+<li>Retrain from scratch with every NG-SAC-M setting unchanged; 3 seeds.</li>
+<li>Guardrail check (section 4) on the 30 evaluation runs.</li>
+</ul>
+
+<h2 id="s19">15 · Logging (one row per message, every evaluation run)</h2>
+<p class="mono">method, seed, scenario, run, step, patient_id, condition, class, HSS, host_id, host_type, migrated, action, server_load_vector, state[16], latency, energy, delivered, on_time, failure_reason (dead / connectivity / unprocessed / timeout)</p>
+<p>Saved as Parquet per (method, seed, scenario). All metrics, θ<sub>k</sub>, SHAP and plots are computed from these logs only, so every number in the paper can be regenerated.</p>
+
+<h2 id="s20">16 · Code layout and suggested ownership</h2>
+<div class="tbl"><table>
+<tr><th>Folder</th><th>Contents</th><th>Suggested owner</th></tr>
+<tr><td><code>env/</code></td><td>patients.py (Tables 3–4), devices.py, servers.py, hospital_env.py (Gymnasium), calibration.py</td><td>Nakhoul</td></tr>
+<tr><td><code>agents/</code></td><td>ngsac_m.py (SAC + Nash critic + shaping + migration), dqn.py, rules.py (no offloading, priority)</td><td>Nakhoul</td></tr>
+<tr><td><code>fairness/</code></td><td>metrics.py (D<sub>k</sub>, θ<sub>k</sub>, q<sub>k</sub>, CTFI, inversions, guardrails)</td><td>Aya</td></tr>
+<tr><td><code>explain/</code></td><td>shap_analysis.py (Step B)</td><td>Aya</td></tr>
+<tr><td><code>reward/</code></td><td>shap_reward.py (F<sup>SHAP</sup>, V1–V3), static_penalty.py</td><td>Aya</td></tr>
+<tr><td><code>experiments/</code></td><td>configs/*.yaml, train.py, evaluate.py, select_beta.py</td><td>shared</td></tr>
+<tr><td><code>analysis/</code></td><td>stats.py (Welch + Holm), tables.py, plots.py</td><td>shared</td></tr>
+</table></div>
+<p>Git repo, one config file per method, every run reproducible from (config, seed). The final deliverables also need a documented code folder with a README and a references folder (project description).</p>
+
+<h2 id="s21">17 · Decisions to confirm together before coding</h2>
+<div class="tbl"><table>
+<tr><th>#</th><th>Decision</th><th>Recommendation</th></tr>
+<tr><td>D1</td><td>The state contains "computational complexity", but the paper's latency equation (2) does not use it.</td><td>Multiply both base latencies by c<sub>i</sub> (section 12.2) and add c<sub>i</sub> to Eq. (2) in the final paper; otherwise the feature has no effect.</td></tr>
+<tr><td>D2</td><td>Calibration target for ℓ<sub>off</sub></td><td>Revised Nov 11 (Step 2e): fit so a heavy-offloading NG-SAC-M proxy gives 0.62 s; the priority rule's 0.768 s is a check.</td></tr>
+<tr><td>D3</td><td>Training scenario</td><td>Cycle the 4 scenarios across episodes, so one policy per method is evaluated in all four.</td></tr>
+<tr><td>D4</td><td>Static fairness penalty form</td><td>Fixed class weights, no adaptation (section 13.2), so it is clearly a "predefined" penalty and different from V1.</td></tr>
+<tr><td>D5</td><td>Statistics with 3 seeds</td><td>Keep the paper's seed-mean tests; also report run-level tests as a secondary check.</td></tr>
+<tr><td>D6</td><td>Hidden layers</td><td>Actor 16-256-256-128-6 and migration net 16-64-32-2 ([9] Sec. 4.4); critics 2 × 256 (ours). Changed Nov 11 (was 2 × 256 for all).</td></tr>
+</table></div>
+<h2 id="s13">18 · One vocabulary (use these exact terms everywhere)</h2>
+<ul>
+<li>Method: <b>"SHAP-guided reward adjustment"</b>; overall approach: "SHAP-guided fairness correction".</li>
+<li>Metric: <b>CTFI</b>; ratio <b>q<sub>k</sub></b>; target <b>θ<sub>k</sub></b>. Classes: <b>Informative, Alert, Urgent</b>.</li>
+<li>Steps: <b>A</b> class-level fairness measurement, <b>B</b> SHAP-based shortfall analysis, <b>C</b> SHAP-guided reward adjustment.</li>
+<li>SHAP: "state features <b>associated with</b>" shortfalls, never "cause".</li>
+<li>Never promise results: "we evaluate whether…". Never write "no study": "the reviewed studies…".</li>
+<li>QoE = latency + on-time delivery. Scenarios: "scenarios of increasing clinical load".</li>
+</ul>
+<h2 id="s14">19 · Table I column rules (all 16 rows verified against full papers)</h2>
+<p>A check mark means the paper shows evidence of that exact capability. Not reported means X. Never infer.</p>
+<div class="tbl"><table>
+<tr><th>Column</th><th>Rule</th><th>Borderline decisions</th></tr>
+<tr><td>Healthcare IoT</td><td>Targets healthcare / medical IoT</td><td>Abbass, Zhang, Hu = X</td></tr>
+<tr><td>Energy</td><td>In the objective and reported in results</td><td>Ahlawat, Hu = X</td></tr>
+<tr><td>QoE</td><td>Per-task latency or deadline satisfaction reported as an outcome</td><td>Jiang (combined cost only), Ahlawat (input only) = X</td></tr>
+<tr><td>Urgency-aware</td><td>Decisions use clinical urgency/severity; deadlines alone don't count</td><td>✓ NG-SAC-M, Taj, Hasan, Kumaran, Khan</td></tr>
+<tr><td>Fairness measured</td><td>Computes a fairness metric on outcomes (narrow rule)</td><td>✓ NG-SAC-M, Taj, Liu, Jadoon, Abbass, Hu; Kumaran, Khan = X</td></tr>
+<tr><td>Fairness enforced</td><td>A defined fairness goal shapes objective, reward, constraints or allocation</td><td>✓ Taj, Liu, Jadoon, Abbass, Hu; Khan, Zhang (load balancing) = X</td></tr>
+<tr><td>XAI on offloader</td><td>Explains the offloading agent itself</td><td>✓ Hu only; Khan (classifier), Abbass (dashboard) = X</td></tr>
+<tr><td>XAI-guided correction</td><td>Explanations drive an actual change</td><td>No reviewed study; Proposed Work = ✓</td></tr>
+</table></div>
+
+<h2 id="s15">20 · Status</h2>
+<p><span class="tag done">done</span> Milestone 2 report: abstract, introduction (4 contributions), literature review and Table I, System Model (Eq. 1–5, Figure 1), Proposed Approach (Steps A–C, Eq. 6–9, Figure 2), Plan Forward. 4 pages including 22 references; compiles with no errors. Final version: Nakhoul's Oct 18 file (q<sub>k</sub> notation, P = 50, 10-step load window, queueing, 3 seeds).</p>
+<p><span class="tag todo">next</span> Submit Oct 20 → confirm decisions D1–D6 (section 17) → start coding Oct 21 (section 11).</p>
+<div class="box warn"><b>For the final paper (6 pages):</b> grow the reference list to at least 25 (e.g. RSA2C, ICML 2026); move the Plan Forward setup into a Results section; apply D1 and D2 to the text if adopted; add Results and Conclusion.</div>
+<footer>Benchmark values: Bouchemal, Zendaoui &amp; Bouchemal Siari, "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare," <i>Computer Networks</i> 287 (2026) 112535 — §3.3–3.4, §4, §5.1–5.3, Tables 3–6 and 13, Eq. 1–17, Algorithm 1.</footer>
+</main>
+</body>
+</html>

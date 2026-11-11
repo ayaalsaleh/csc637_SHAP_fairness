@@ -76,7 +76,9 @@ energy:
 
 # Base latencies (seconds). They are not reported in [9]. They are fitted by
 # experiments/calibrate_latency.py and written to results/latency_calibration.json,
-# which overrides these placeholders when it exists (decision D2).
+# which overrides these placeholders when it exists (decision D2, revised in Step 2e:
+# l_loc -> No Offloading 0.834 s; l_off -> NG-SAC-M proxy 0.62 s, [9] Table 6;
+# the priority rule's 0.768 s is a check only).
 latency:
   l_loc: 1.2
   l_off: 0.5
@@ -92,3 +94,33 @@ reward:                     # [9] Eqs. 10-11
 hss:                        # [9] Eqs. 2-3
   weights: [0.4, 0.35, 0.25]
   thresholds: [0.3, 0.7]
+
+ngsac:                      # NG-SAC-M hyperparameters, [9] Table 5 and Sec. 5.2
+  # Hidden layer sizes (D6). Actor and migration net: [9] Sec. 4.4
+  # (16-256-256-128-6 and 16-64-32-2). Critics: [9] does not give them; 2 x 256 (ours).
+  actor_hidden: [256, 256, 128]
+  critic_hidden: [256, 256]
+  mig_hidden: [64, 32]
+  lr: 3.0e-4
+  batch: 512
+  buffer: 200000
+  utd: 4                    # gradient updates per environment step
+  warmup: 512               # random actions, no migration, before learning starts ([9] Sec. 5.2: 512 before the first update; random actions = ours: standard SAC warm-up)
+  gamma: 0.99
+  tau: 0.005
+  alpha: 0.2                # fixed entropy temperature
+  nash_lambda: 0.15         # [9] Eq. 8
+  shaping_w: 0.3            # [9] Eq. 9
+  clip_critic: 1.0
+  clip_actor: 0.5
+  mig_battery_below: 30     # migration label, [9] Eq. 12
+  mig_conn_below: 50
+  phi_scale: 0.05           # Phi is divided by 20 before it enters the critic (ours)
+  episodes: 300             # 300 x 500 steps; scenario cycles every episode (D3)
+  scenario_cycle: [Normal, FluOutbreak, COVIDWave, MassCasualty]
+
+static_penalty:             # static fairness penalty baseline, plan section 13.2 (D4)
+  # F_static = -beta * w_k for every late message (late or not delivered)
+  weights: {Informative: 0.25, Alert: 0.5, Urgent: 1.0}   # fixed class weights, plan section 13.2
+  beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
+  beta_grid: [0.05, 0.1, 0.2, 0.5]                         # plan section 3 / Step C (same grid as beta)

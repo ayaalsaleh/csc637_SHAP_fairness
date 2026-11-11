@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from agents import NoOffloading, PriorityRule
+from agents import BASELINES, CALIBRATION, NGSACProxy, NoOffloading, PriorityRule
 from env import FEATURES, HospitalEnv, load_config
 from env.patients import classify, hss
 from experiments.runner import run_shift
@@ -63,3 +63,24 @@ def test_host_mode_migrates(cfg):
         obs, r, done, _, rec = env.step(1)
         migrations += rec["migrated"]
     assert migrations > 0   # the host gets weak during the shift and must migrate
+
+
+def test_ngsac_proxy_offload_share_and_reproducible(cfg):
+    """Step 2e: the calibration proxy offloads ~88.7 % ([9] Table 6), spreads over
+    all servers, gives identical logs for a fresh instance, and is not a baseline."""
+    env = HospitalEnv(cfg, mode="random")
+    a1 = [r["action"] for r in run_shift(env, NGSACProxy(), 3, "Normal")]
+    a2 = [r["action"] for r in run_shift(env, NGSACProxy(), 3, "Normal")]
+    assert a1 == a2
+    a = np.array(a1)
+    assert abs((a > 0).mean() - 0.887) < 0.02
+    assert set(a[a > 0]) == set(range(1, env.S + 1))
+    assert "ngsac_proxy" in CALIBRATION and "ngsac_proxy" not in BASELINES
+
+
+def test_proxy_leaves_env_stream_unchanged(cfg):
+    """The proxy uses its own RNG, so messages match those seen by other policies."""
+    env = HospitalEnv(cfg, mode="random")
+    p = [(r["patient_id"], r["complexity"]) for r in run_shift(env, NGSACProxy(), 4, "Normal")]
+    n = [(r["patient_id"], r["complexity"]) for r in run_shift(env, NoOffloading(), 4, "Normal")]
+    assert p == n

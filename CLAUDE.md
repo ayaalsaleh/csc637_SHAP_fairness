@@ -1,0 +1,101 @@
+# CLAUDE.md: project context for every Claude Code session
+
+Read this whole file before doing anything. Then read `docs/PROGRESS.md` to see where we stopped.
+Each session works on ONE step. At the end, follow "End of every session" at the bottom.
+
+## 1. The project
+
+- **Course:** CSC637 Pervasive Computing and Wireless Networking, LAU (instructor Dr. Nadine Abbas).
+- **Team:** Aya Al Saleh (owner of this machine) and Nakhoul Nehra.
+- **Due Nov 29, 2026:** final paper (IEEE, 6 pages), poster, presentation, this code folder with a README, and a references folder.
+- **Working title:** "A SHAP-Guided Fairness Correction for Energy- and QoE-Aware Task Offloading in Healthcare IoT".
+- **Roles:** Claude Code (you) writes and runs the code and produces results. Aya takes the results to a separate Claude chat for analysis and paper writing. Your job is code and real numbers, not the paper text.
+
+## 2. The benchmark: NG-SAC-M ([9])
+
+Bouchemal et al., "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare", *Computer Networks* 287 (2026). The PDF is `docs/NG-SAC-M_benchmark.pdf`, cited as [9] everywhere in the code.
+
+- A discrete soft actor-critic agent on a staff device offloads patient vital-sign messages: action 0 = process locally, 1-5 = one of 5 edge servers.
+- Twin critics take the Nash potential Phi as a 17th input. The reward is shaped with Psi = -Phi. A migration network moves the agent to a better device.
+- **Its gap, which is our motivation:** in the 8-hour shift ([9] Table 13), MDR is 72.8 % overall but only 39.7 % for Urgent messages, while a simple priority rule reaches 76.5 % Urgent. NG-SAC-M measures fairness only as Jain's index over server loads (about 0.42) and has no explainability.
+- We re-implement NG-SAC-M in OUR OWN simulation environment (built from [9]'s reported setup) and compare every method there. We never compare our numbers with [9]'s tables except as a trend check.
+
+## 3. Our research question and method
+
+**Question:** can a SHAP-guided reward adjustment help NG-SAC-M meet each urgency class's on-time delivery target more fairly than NG-SAC-M, a static fairness penalty and a priority rule, without unacceptable losses in energy, latency, overall delivery, or fairness across devices and patients?
+
+**Definitions (use these words exactly):**
+- **Fairness:** each urgency class (Informative, Alert, Urgent; always capitalized) reaches its own on-time delivery target. It is NOT fairness over servers or devices.
+- **D_k:** share of class-k messages delivered within tau_max = 0.7 s.
+- **theta_k:** target for class k = the best class-k D_k among {NG-SAC-M, static penalty, priority rule}, per scenario. Fixed (frozen) before our method is trained.
+- **q_k** = min(D_k / theta_k, 1). The **shortfall** of class k = 1 - q_k.
+- **CTFI** = Jain(q_I, q_A, q_U) x min_k q_k. It equals 1 only when every class meets its target.
+- **Priority inversions:** count of D_U < D_A and D_A < D_I (0-2).
+- **Correction:** retraining NG-SAC-M with ONE added reward term that penalizes late messages of classes below target. Its reward, Nash critic and migration stay unchanged.
+
+**Pipeline:**
+- **Step A:** train NG-SAC-M (pi_0), the static penalty and the priority rule. Compute theta_k, CTFI, inversions and guardrails. Save `results/theta.json`.
+- **Step B:** SHAP DeepExplainer on pi_0's actor (the column of the chosen action), with 256 background states stratified by class. For each class, compare up to 1,000 late vs 1,000 on-time messages: Delta_kf = mean phi(late) - mean phi(on-time). F*_k = top 3 features by |Delta| in at least 2 of 3 seeds. omega = normalized |Delta|, x-bar = mean value over on-time messages. Save `results/shap_selection.json` and plots.
+- **Step C:** F_SHAP = -beta (1 - q_k) * sum over f in F*_k of omega_kf |x_if - x-bar_kf|, for late messages only. During training, q_k = on-time share of the last 200 class-k messages. beta is chosen from {0.05, 0.1, 0.2, 0.5} on validation seeds 100-109: the highest CTFI with energy and latency within +10 % of NG-SAC-M. Retrain from scratch with 3 seeds.
+- **Ablations (same beta grid):** V1 = constant feature factor (adaptive penalty alone), V2 = one random feature, V3 = all 16 features equally weighted, V4 = ours.
+- **Static penalty:** -beta_s * w_k for every late message, with fixed w = (I 0.25, A 0.5, U 1.0). Same beta grid and rule.
+
+**Success criteria (fixed before running):** Urgent delivery and CTFI significantly higher than NG-SAC-M; energy and latency within 10 %; device and patient guardrails (Jain of on-time delivery across device types and across the 50 patients) no more than 5 % below NG-SAC-M.
+
+**Statistics:** 3 training seeds (0, 1, 2) x 30 evaluation runs (seeds 42-71) per scenario; mean +- std. Welch t-tests with Holm-Bonferroni on seed means, plus run-level tests as a secondary check. Validation seeds are 100-109.
+
+**Scenarios:** Normal, FluOutbreak, COVIDWave, MassCasualty ([9] Table 4). Training cycles through them episode by episode.
+
+## 4. The code
+
+```
+configs/default.yaml   every setting, with its source ([9] or "plan")
+env/                   HospitalEnv (Gymnasium): patients, devices, servers, reward ([9] Eqs. 2-6, 10-11, 14)
+agents/rules.py        No Offloading, priority rule (training-free)
+agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py)
+fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
+experiments/           calibrate_scenarios, calibrate_latency, run_baselines, train, evaluate, runner
+tests/                 pytest sanity checks
+results/               scenario_mix.json, latency_calibration.json (frozen), *.csv summaries,
+                       logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
+docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
+```
+
+- **Environment:** Windows, PowerShell, VS Code, folder `C:\csc637_SHAP_fairness`, virtual environment `.venv`. Use `python -m pip` and `python -m <module>`. All commands run from the project root.
+- **Every metric, theta, SHAP result and plot is computed from the Parquet logs only**, so every number in the paper can be regenerated.
+
+**Decisions** (details in README section 5 and in the plan, section 17):
+
+| # | Decision |
+| --- | --- |
+| D1 | Complexity scales latency |
+| D2 | l_off fitted so a heavy-offloading NG-SAC-M proxy gives [9]'s 0.62 s; the priority rule's 0.768 s is a check |
+| D3 | Scenarios cycle during training |
+| D4 | Static penalty uses fixed weights |
+| D5 | Seed-mean tests + run-level tests |
+| D6 | Network sizes as in [9] Sec. 4.4: actor 256-256-128, migration net 64-32; critics 2 x 256 (not given in [9]; ours) |
+| D7 | Connectivity decay as in [9] Eq. 14 (0.05) |
+| D8 | Urgent/Alert shares matched; Normal-patient share raised only as needed |
+| D9 | A dead device loses only local tasks |
+
+## 5. Rules
+
+1. **Never change** `env/`, `fairness/`, the calibration JSON files, the decisions above, or seeds **without asking Aya first**. If you think something is wrong, explain why and wait.
+2. **Never make up or estimate results.** Report only numbers you actually ran, with the command that produced them.
+3. Every new function or setting gets a short docstring or comment saying where it comes from: a [9] equation or table, "plan section X", or "ours" with a one-line reason.
+4. Keep runs reproducible: fixed seeds, a config file, outputs under `results/`. Long runs save checkpoints and can `--resume`.
+5. Before any run longer than about 10 minutes, tell Aya the expected time and ask. Full training runs (300 episodes) go to the uni GPU machine, Kaggle or Colab, not the laptop, unless Aya says otherwise.
+   To save credits, don't run anything longer than about 5 minutes yourself: give Aya the exact command to run in her own terminal, and when she says it's done, read the output files (train_log.csv, eval_summary.csv) and summarize them in a few lines. Don't print whole CSVs or logs; show per-scenario means or the last rows.
+6. Run `python -m pytest -q` after any code change. Add tests for new code.
+7. Don't commit or push unless asked. Don't install packages beyond requirements.txt without asking.
+8. Wording in comments and outputs: "associated with" (not "causes"), "the reviewed studies" (not "no study"), class names capitalized.
+9. Keep it simple: no new frameworks, no refactors outside the step you are on.
+
+## 6. End of every session (always)
+
+1. Append an entry to `docs/PROGRESS.md`, newest first, using its template: date, step, what changed (files), commands run, results (real numbers + file paths), problems/open questions, next step.
+2. Update the "Status" line at the top of README.md if a step finished.
+3. Give Aya a short final message with:
+   - **For the tracker:** the files changed (one line each) and the step status.
+   - **For analysis:** the exact result files to send to the analysis chat (e.g. `results/runs/ngsac_m_seed0/train_log.csv`, `eval_summary.csv`, `results/baseline_summary.csv`).
+   - The next step, as a one-line prompt for the next session.
