@@ -1,0 +1,10 @@
+numpy>=1.26
+scipy>=1.11
+pandas>=2.1
+pyarrow>=14
+gymnasium>=0.29
+pyyaml>=6.0
+pytest>=7.4
+# added in the next steps (agents and SHAP):
+# torch>=2.2
+# shap>=0.45

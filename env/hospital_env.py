@@ -1,0 +1,208 @@
+"""Hospital healthcare-IoT offloading environment (Gymnasium).
+
+One shift = T steps. Each step one patient sends one vital-sign message.
+The message is classified (Informative / Alert / Urgent) and handled by a
+staff device, which either processes it locally (action 0) or offloads it
+to server j (action j = 1..S).
+
+Two handling modes:
+  * "host"   : one agent on one host device for the whole shift, with
+               migration (NG-SAC-M and its variants) [9] Sec. 3.3.
+  * "random" : each message is handled by a random staff device, and a
+               dead device drops it (methods without migration) plan 12.4.
+
+Usage with migration (host mode):
+    obs, info = env.reset(seed=0, options={"scenario": "Normal"})
+    obs = env.pre_step(migrate=False)   # optional; migration net decides here
+    obs, r, terminated, truncated, info = env.step(action)
+
+Every value used here comes from configs/default.yaml.
+"""
+import gymnasium as gym
+import numpy as np
+from gymnasium import spaces
+
+from .config import CLASSES, load_config
+from .devices import Devices
+from .patients import VitalsGenerator, assign_conditions
+from .servers import Servers
+
+FEATURES = [
+    "host_battery", "host_storage", "host_connectivity", "host_cpu", "host_type",
+    "msg_class", "msg_complexity", "msg_hss",
+    "load_s1", "load_s2", "load_s3", "load_s4", "load_s5",
+    "net_avg_battery", "net_weak_share", "net_avg_utilization",
+]
+
+
+class HospitalEnv(gym.Env):
+    metadata = {"render_modes": []}
+
+    def __init__(self, cfg=None, mode="random", scenario="Normal"):
+        super().__init__()
+        self.cfg = cfg or load_config()
+        assert mode in ("random", "host")
+        self.mode = mode
+        self.scenario = scenario
+        self.devices = Devices(self.cfg)
+        self.servers = Servers(self.cfg)
+        self.vitals = VitalsGenerator(self.cfg)
+        self.T = self.cfg["shift"]["T"]
+        self.tau = self.cfg["shift"]["tau_max"]
+        self.S = self.servers.S
+        self.action_space = spaces.Discrete(self.S + 1)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=(16,), dtype=np.float32)
+
+    # ------------------------------------------------------------------ setup
+    def _mix(self, scenario):
+        mix = self.cfg.get("scenario_mix")
+        if mix is None:
+            raise RuntimeError(
+                "results/scenario_mix.json is missing. "
+                "Run: python -m experiments.calibrate_scenarios")
+        return mix[scenario]["mix"]
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        self.rng = np.random.default_rng(seed)
+        if options and "scenario" in options:
+            self.scenario = options["scenario"]
+        self.t = 0
+        self.devices.reset(self.rng)
+        self.servers.reset()
+        self.conditions = assign_conditions(self.rng, self._mix(self.scenario),
+                                            self.cfg["patients"]["P"])
+        self.host = None
+        if self.mode == "host":
+            self.host = self.devices.pick_migration_target(self.rng)
+        self._new_message()
+        return self._obs(), {}
+
+    def _new_message(self):
+        """Generate the message of the current step."""
+        p = int(self.rng.integers(len(self.conditions)))
+        cond = self.conditions[p]
+        v = self.vitals.sample(self.rng, cond)
+        score = float(self.vitals.score(v)[0])
+        k = int(self.vitals.classify(np.array([score]))[0])
+        lo, hi = self.cfg["patients"]["complexity"]
+        self.msg = {
+            "patient_id": p, "condition": cond, "hr": float(v[0]), "spo2": float(v[1]),
+            "sbp": float(v[2]), "hss": score, "class_id": k, "class": CLASSES[k],
+            "complexity": float(self.rng.uniform(lo, hi)),
+        }
+        if self.mode == "random":
+            self.handler = int(self.rng.integers(self.devices.N))
+        else:
+            self.handler = self.host
+        self.migrated = False
+
+    # ------------------------------------------------------------------ state
+    def _obs(self):
+        d = self.devices
+        h = self.handler
+        host = d.features(h) if h is not None else [0.0, 0.0, 0.0, 0.0, 0.0]
+        lo, hi = self.cfg["patients"]["complexity"]
+        msg = [self.msg["class_id"] / 2.0, (self.msg["complexity"] - lo) / (hi - lo),
+               min(self.msg["hss"], 1.0)]
+        ratios = list(self.servers.ratios())
+        net = d.network_features() + [float(np.mean(ratios))]
+        return np.clip(np.array(host + msg + ratios + net, np.float32), 0.0, 1.0)
+
+    def potential(self):
+        return self.servers.potential()
+
+    # ------------------------------------------------------------ migration
+    def pre_step(self, migrate=False):
+        """Host mode only: migrate if asked to or if the host is weak.
+
+        Returns the (possibly updated) observation for the offloading decision.
+        """
+        if self.mode != "host" or self.migrated:
+            return self._obs()
+        if self.host is None or migrate or self.devices.weak(self.host):
+            target = self.devices.pick_migration_target(self.rng, exclude=self.host)
+            if target is not None:
+                self.host = target
+                self.handler = target
+                self.migrated = True
+        return self._obs()
+
+    # ----------------------------------------------------------------- step
+    def step(self, action):
+        action = int(action)
+        cfg = self.cfg
+        if self.mode == "host" and not self.migrated:
+            self.pre_step(False)
+        state = self._obs()
+        phi = self.potential()
+        load_before = self.servers.load.copy()
+        d, h, m = self.devices, self.handler, self.msg
+
+        latency, energy = np.nan, 0.0
+        delivered, reason, sent_to = False, "", None
+        dead = h is None or not d.alive[h]
+        bypass = action > 0 and not cfg["devices"].get("dead_device_drops_offloaded", True)
+        if dead and not bypass:
+            reason = "dead"
+        else:
+            lat_cfg = cfg["latency"]
+            if action == 0:
+                latency = lat_cfg["l_loc"] * m["complexity"] / d.cpu[h]
+                energy = cfg["energy"]["e_loc"]
+                d.storage[h] = min(100.0, d.storage[h] + cfg["devices"]["storage_per_local_task"])
+            else:
+                j = action - 1
+                latency = self.servers.latency(j, m["complexity"], lat_cfg["l_off"])
+                energy = self.servers.energy(j)
+                sent_to = j
+            if self.migrated:
+                latency += self.rng.uniform(*cfg["migration"]["t_mig"])
+                energy += cfg["migration"]["e_mig"]
+            if h is not None and d.conn[h] < cfg["devices"]["weak"]["conn_below"]:
+                reason = "connectivity"
+            else:
+                delivered = True
+                reason = "" if latency < self.tau else "timeout"
+        on_time = bool(delivered and latency < self.tau)
+
+        reward = self._reward(m["class"], latency, energy, delivered, h)
+        self.servers.end_step(sent_to)
+        phi_next = self.potential()
+
+        record = {
+            "step": self.t, "patient_id": m["patient_id"], "condition": m["condition"],
+            "class": m["class"], "hss": m["hss"], "complexity": m["complexity"],
+            "host_id": -1 if h is None else int(h),
+            "host_type": "none" if h is None else d.type_names[d.type[h]],
+            "migrated": self.migrated, "action": action,
+            "server_load": load_before.tolist(),
+            "latency": float(latency), "energy": float(energy),
+            "delivered": delivered, "on_time": on_time, "failure_reason": reason,
+            "reward": reward, "phi": phi, "phi_next": phi_next,
+        }
+        for name, val in zip(FEATURES, state):
+            record["s_" + name] = float(val)
+
+        self.t += 1
+        d.advance(self.t)
+        terminated = self.t >= self.T
+        if not terminated:
+            self._new_message()
+        obs = self._obs() if not terminated else state
+        return obs, reward, terminated, False, record
+
+    def _reward(self, cls, latency, energy, delivered, h):
+        """Base reward r, [9] Eqs. 10-11.
+
+        For an undelivered message the energy, latency and priority terms are
+        0 and only the battery term remains (our choice: a drop earns nothing).
+        """
+        rc = self.cfg["reward"]
+        batt = 0.0 if h is None else self.devices.battery[h]
+        r_batt = rc["w_battery"] * batt / 100
+        if not delivered:
+            return float(r_batt)
+        r_e = rc["w_energy"] * max(0.0, 1 - energy / rc["e_ref"])
+        r_l = rc["w_latency"] * max(0.0, 1 - latency / rc["l_ref"])
+        return float(r_e + r_l + rc["priority_bonus"][cls] + r_batt)

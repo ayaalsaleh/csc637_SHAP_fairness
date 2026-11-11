@@ -1,0 +1,130 @@
+{
+  "Normal": {
+    "mix": {
+      "Normal": 0.84,
+      "Arrhythmia": 0.0,
+      "Hypoxia": 0.02,
+      "Hypertension": 0.04,
+      "Sepsis": 0.1,
+      "Bradycardia": 0.0,
+      "Tachycardia": 0.0,
+      "RespDistress": 0.0
+    },
+    "patients": {
+      "Normal": 42,
+      "Arrhythmia": 0,
+      "Hypoxia": 1,
+      "Hypertension": 2,
+      "Sepsis": 5,
+      "Bradycardia": 0,
+      "Tachycardia": 0,
+      "RespDistress": 0
+    },
+    "expected_shares": {
+      "Informative": 0.8003677999999999,
+      "Alert": 0.150122,
+      "Urgent": 0.049510200000000004
+    },
+    "target": {
+      "urgent": 5,
+      "alert": 15,
+      "normal_patients": 60
+    }
+  },
+  "FluOutbreak": {
+    "mix": {
+      "Normal": 0.5,
+      "Arrhythmia": 0.0,
+      "Hypoxia": 0.0,
+      "Hypertension": 0.24,
+      "Sepsis": 0.22,
+      "Bradycardia": 0.0,
+      "Tachycardia": 0.0,
+      "RespDistress": 0.04
+    },
+    "patients": {
+      "Normal": 25,
+      "Arrhythmia": 0,
+      "Hypoxia": 0,
+      "Hypertension": 12,
+      "Sepsis": 11,
+      "Bradycardia": 0,
+      "Tachycardia": 0,
+      "RespDistress": 2
+    },
+    "expected_shares": {
+      "Informative": 0.5772948,
+      "Alert": 0.3002436,
+      "Urgent": 0.12246159999999999
+    },
+    "target": {
+      "urgent": 12,
+      "alert": 30,
+      "normal_patients": 35
+    }
+  },
+  "COVIDWave": {
+    "mix": {
+      "Normal": 0.18,
+      "Arrhythmia": 0.14,
+      "Hypoxia": 0.0,
+      "Hypertension": 0.16,
+      "Sepsis": 0.32,
+      "Bradycardia": 0.0,
+      "Tachycardia": 0.0,
+      "RespDistress": 0.2
+    },
+    "patients": {
+      "Normal": 9,
+      "Arrhythmia": 7,
+      "Hypoxia": 0,
+      "Hypertension": 8,
+      "Sepsis": 16,
+      "Bradycardia": 0,
+      "Tachycardia": 0,
+      "RespDistress": 10
+    },
+    "expected_shares": {
+      "Informative": 0.3019504,
+      "Alert": 0.44998240000000006,
+      "Urgent": 0.2480672
+    },
+    "target": {
+      "urgent": 25,
+      "alert": 45,
+      "normal_patients": 15
+    }
+  },
+  "MassCasualty": {
+    "mix": {
+      "Normal": 0.06,
+      "Arrhythmia": 0.04,
+      "Hypoxia": 0.02,
+      "Hypertension": 0.0,
+      "Sepsis": 0.46,
+      "Bradycardia": 0.0,
+      "Tachycardia": 0.04,
+      "RespDistress": 0.38
+    },
+    "patients": {
+      "Normal": 3,
+      "Arrhythmia": 2,
+      "Hypoxia": 1,
+      "Hypertension": 0,
+      "Sepsis": 23,
+      "Bradycardia": 0,
+      "Tachycardia": 2,
+      "RespDistress": 19
+    },
+    "expected_shares": {
+      "Informative": 0.102589,
+      "Alert": 0.49980539999999996,
+      "Urgent": 0.3976056
+    },
+    "target": {
+      "urgent": 40,
+      "alert": 50,
+      "normal_patients": 5
+    }
+  }
+}

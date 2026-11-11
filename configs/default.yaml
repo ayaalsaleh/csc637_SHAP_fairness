@@ -1,0 +1,94 @@
+# Simulation settings for our re-implementation of NG-SAC-M's environment.
+# Every value says where it comes from:
+#   [9] = Bouchemal et al., "NG-SAC-M", Computer Networks 287 (2026)
+#   plan = our PROJECT_PLAN.html (our own documented choice)
+
+shift:
+  T: 500                  # steps per shift, 1 step = 1 minute (~8.3 h)   [9] Sec. 5.2
+  step_minutes: 1.0       #                                                [9] Sec. 5.2
+  tau_max: 0.7            # clinical timeout in seconds (700 ms)           [9] Sec. 6.4
+
+patients:
+  P: 50                   # number of patients                             plan
+  # Table 3 of [9]: mean and std of HR (bpm), SpO2 (%), SBP (mmHg)
+  conditions:
+    Normal:         {mu: [73.5, 97.8, 122], sd: [12, 1.2, 15]}
+    Arrhythmia:     {mu: [95,   94.5, 132], sd: [22, 2.5, 16]}
+    Hypoxia:        {mu: [92,   88.5, 128], sd: [10, 4.0, 14]}
+    Hypertension:   {mu: [84,   96.5, 162], sd: [8,  1.5, 20]}
+    Sepsis:         {mu: [108,  90.0,  92], sd: [16, 4.5, 22]}
+    Bradycardia:    {mu: [48,   95.5, 108], sd: [7,  2.0, 14]}
+    Tachycardia:    {mu: [125,  95.0, 142], sd: [18, 2.0, 18]}
+    RespDistress:   {mu: [102,  83.0, 132], sd: [14, 6.0, 16]}
+  # correlations HR-SpO2, HR-SBP, SpO2-SBP                                  [9] Sec. 5.1
+  corr: {hr_spo2: -0.304, hr_sbp: 0.081, spo2_sbp: -0.018}
+  complexity: [0.5, 1.5]  # computational complexity c ~ U[0.5, 1.5]       plan (D1)
+
+# Table 4 of [9]: target shares (%) of Urgent and Alert messages and of
+# Normal-condition patients. The condition mix that reproduces them is
+# computed once by experiments/calibrate_scenarios.py.
+scenarios:
+  Normal:        {urgent: 5,  alert: 15, normal_patients: 60}
+  FluOutbreak:   {urgent: 12, alert: 30, normal_patients: 35}
+  COVIDWave:     {urgent: 25, alert: 45, normal_patients: 15}
+  MassCasualty:  {urgent: 40, alert: 50, normal_patients: 5}
+
+devices:
+  N: 50                                                                   # [9] Table 5
+  # type: [share, battery mAh, CPU speed v, type code]                    [9] Sec. 3.3; shares plan
+  types:
+    smartphone: {share: 0.3334, capacity_mah: 3000, cpu: 1.0, code: 0.0}
+    tablet:     {share: 0.3333, capacity_mah: 5000, cpu: 1.5, code: 0.5}
+    laptop:     {share: 0.3333, capacity_mah: 8000, cpu: 2.5, code: 1.0}
+  drain_pct_per_hour: 20.0      # for a 3000 mAh device, scaled by 3000/capacity   [9] Sec. 5.4; scaling plan
+  battery_init: [40, 100]       # initial battery % ~ U[40, 100]                   plan
+  storage_init: [20, 60]        # initial storage % ~ U[20, 60]                    plan
+  storage_per_local_task: 0.05  # storage % added per locally processed message    plan
+  conn_init: [70, 90]           # C0 ~ U[70, 90] %                                  [9] Eq. 14
+  conn_min: [30, 50]            # Cmin ~ U[30, 50] %                                [9] Eq. 14
+  conn_decay_start: 0.6         # decay starts at t/T = 0.6                         [9] Eq. 14
+  # [9] Eq. 14 blends C0 and Cmin with weight 0.05*delta. Taken literally,
+  # connectivity never drops below ~76%, so the "< 50%" failure never happens.
+  # 1.0 gives a full linear decay to Cmin. OPEN DECISION D7 (see README).
+  conn_decay_weight: 0.05
+  weak: {battery_below: 20, storage_above: 80, conn_below: 50}   # [9] Sec. 3.3
+  # Methods without migration: does a dead handling device also drop the
+  # messages it would offload? false = only local processing needs a live
+  # device; this reproduces [9] Table 13 (priority rule 42.4 % / 76.5 %
+  # Urgent) far better than true. OPEN DECISION D9 (see README).
+  dead_device_drops_offloaded: false
+
+migration:
+  utility_weights: [0.5, 0.3, 0.2]   # battery, free storage, connectivity        [9] Eq. 4
+  top_k: 3                           # random choice among top-3 candidates        [9] Sec. 3.3
+  t_mig: [0.150, 0.200]              # migration delay (s) ~ U[150, 200] ms         [9] Sec. 3.3
+  e_mig: 0.3                         # migration energy (mJ)                        [9] Table 5
+
+servers:
+  latency_factor: [0.7, 0.85, 1.0, 1.2, 1.5]   # lambda_j                          [9] Sec. 3.4
+  capacity:       [3, 5, 8, 10, 12]            # c_j                               [9] Table 5
+  load_window: 10           # n_j = tasks sent to server j in the last 10 steps    plan
+  congestion: 0.2           # (1 + 0.2 n_j)                                        [9] Eq. 5
+
+energy:
+  e_loc: 5.0                # local processing energy (mJ)                         [9] Table 5
+  e_server: 0.8             # E_j for every server (mJ)                            [9] Table 5
+
+# Base latencies (seconds). They are not reported in [9]. They are fitted by
+# experiments/calibrate_latency.py and written to results/latency_calibration.json,
+# which overrides these placeholders when it exists (decision D2).
+latency:
+  l_loc: 1.2
+  l_off: 0.5
+
+reward:                     # [9] Eqs. 10-11
+  w_energy: 0.4
+  w_latency: 0.3
+  w_battery: 0.1
+  e_ref: 5.0                # [1 - E/5]+
+  l_ref: 2.0                # [1 - L/2]+
+  priority_bonus: {Informative: 0.0, Alert: 0.15, Urgent: 0.3}
+
+hss:                        # [9] Eqs. 2-3
+  weights: [0.4, 0.35, 0.25]
+  thresholds: [0.3, 0.7]
