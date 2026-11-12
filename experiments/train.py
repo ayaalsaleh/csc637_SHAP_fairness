@@ -13,9 +13,14 @@ Run:
   python -m experiments.train --seed 0                        # full run (300 episodes)
   python -m experiments.train --seed 0 --resume               # continue a stopped run
   python -m experiments.train --seed 0 --device cuda --resume --max-hours 11   # GPU (kaggle/README.md)
-Outputs in results/runs/<method>_seed<seed>/:
+  python -m experiments.train --config configs/sev.yaml --seed 0     # sev setting (Step 2g, D10)
+Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
+results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
   ckpt.pt        latest checkpoint       meta.json settings and progress
+  model_ep<N>.pt weights after N episodes (every --snapshot-every episodes, no buffer; ours,
+                 Step 2f: evaluate them with evaluate --model model_ep150.pt --tag ep150
+                 to see when training levels off)
 """
 import argparse
 import json
@@ -29,7 +34,7 @@ import torch
 
 from agents.ngsac_m import NGSACM
 from env import HospitalEnv, load_config
-from env.config import CLASSES, RESULTS, ROOT
+from env.config import CLASSES, ROOT, results_dir
 from reward import ADDONS, make_addon
 
 # method -> NGSACM kwargs. Every method is NG-SAC-M; they differ only in the reward add-on
@@ -68,8 +73,11 @@ def git_commit():
 
 def run_info(cfg, device):
     """Provenance fields for meta.json (ours): git commit, the l_loc / l_off actually loaded
-    (from results/latency_calibration.json via load_config, D2), machine name and device."""
-    return {"git_commit": git_commit(),
+    (from <results>/latency_calibration.json via load_config, D2), machine name and device.
+    Step 2g: also the setting and severity_a (D10), so evaluate can check it uses the same env."""
+    return {"git_commit": git_commit(), "setting": cfg.get("setting", "base"),
+            "severity_a": float(cfg["patients"].get("severity_a", 0.0)),
+            "severity_scope": cfg["patients"].get("severity_scope", "both"),   # Step 2h
             "l_loc": float(cfg["latency"]["l_loc"]), "l_off": float(cfg["latency"]["l_off"]),
             "machine": platform.node() or "unknown", "device": device}
 
@@ -86,10 +94,15 @@ def main(argv=None, cfg=None):
     ap.add_argument("--episodes", type=int, default=None, help="default: config ngsac.episodes (300)")
     ap.add_argument("--device", default="auto", help="auto, cpu or cuda")
     ap.add_argument("--ckpt-every", type=int, default=10)
+    ap.add_argument("--snapshot-every", type=int, default=50,
+                    help="save model_ep<N>.pt (weights only) every N episodes; 0 = off (ours, Step 2f)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--beta", type=float, default=None,
                     help="add-on weight (static_penalty: beta_s, default config static_penalty.beta)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--config", default=None,
+                    help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
+                         "outputs go to that setting's results folder; ours, Step 2g)")
     # ours (Step 2d): Kaggle stops a session after 12 h; stopping cleanly a bit earlier
     # keeps the last checkpoint and lets the next session continue with --resume
     ap.add_argument("--max-hours", type=float, default=None,
@@ -97,14 +110,14 @@ def main(argv=None, cfg=None):
     args = ap.parse_args(argv)
     t_start = time.time()
 
-    cfg = cfg or load_config()
+    cfg = cfg or load_config(args.config)
     c = cfg["ngsac"]
     episodes = args.episodes or c["episodes"]
     if args.method not in ADDONS and args.beta is not None:
         ap.error(f"--beta has no effect for {args.method}")
     addon = make_addon(args.method, cfg, args.beta)      # None for ngsac_m: reward unchanged
     beta = getattr(addon, "beta", None)
-    out = Path(args.out) if args.out else RESULTS / "runs" / run_name(args.method, args.seed, beta)
+    out = Path(args.out) if args.out else results_dir(cfg) / "runs" / run_name(args.method, args.seed, beta)
     out.mkdir(parents=True, exist_ok=True)
     device = pick_device(args.device)
     torch.set_num_threads(max(1, torch.get_num_threads()))
@@ -132,7 +145,8 @@ def main(argv=None, cfg=None):
 
     w, gamma = c["shaping_w"], c["gamma"]
     cycle = c["scenario_cycle"]
-    print(f"Training {args.method} seed {args.seed} on {device}: episodes {start_ep}..{episodes - 1}")
+    print(f"Training {args.method} seed {args.seed} on {device} ({cfg.get('setting', 'base')} setting, "
+          f"severity_a {cfg['patients'].get('severity_a', 0.0):g}): episodes {start_ep}..{episodes - 1} -> {out}")
 
     for ep in range(start_ep, episodes):
         t0 = time.time()
@@ -190,6 +204,8 @@ def main(argv=None, cfg=None):
               f"D_U {row['D_U']:.3f}  off {row['offload_pct']:5.1f}%  migr {row['migrations']:3d}  "
               f"{row['seconds']:.0f}s", flush=True)
 
+        if args.snapshot_every > 0 and (ep + 1) % args.snapshot_every == 0:
+            agent.save(out / f"model_ep{ep + 1}.pt", with_buffer=False)
         time_up = args.max_hours is not None and time.time() - t_start > 3600 * args.max_hours
         if (ep + 1) % args.ckpt_every == 0 or ep + 1 == episodes or time_up:
             agent.save(out / "ckpt.pt", with_buffer=True)

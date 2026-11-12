@@ -1,0 +1,212 @@
+{
+  "rule": "smallest MARE over [9]'s 7 Normal numbers",
+  "decided_on": "validation",
+  "variants": {
+    "sev_both (scope both)": {
+      "config": "configs/sev_both.yaml",
+      "setting": "sev_both",
+      "severity_scope": "both",
+      "severity_a": 0.8806544599431,
+      "l_loc": 1.1312134794266557,
+      "l_off": 0.34191373037052336,
+      "validation": {
+        "rows": [
+          {
+            "label": "No Offloading MDR",
+            "ref_9": 0.319,
+            "ours": 0.31379999999999997,
+            "rel_err": 0.01630094043887159
+          },
+          {
+            "label": "No Offloading Urgent",
+            "ref_9": 0.338,
+            "ours": 0.10917552280455507,
+            "rel_err": 0.6769954946610798
+          },
+          {
+            "label": "Priority rule MDR",
+            "ref_9": 0.424,
+            "ours": 0.4436000000000001,
+            "rel_err": 0.046226415094339904
+          },
+          {
+            "label": "Priority rule Urgent",
+            "ref_9": 0.765,
+            "ours": 0.8024556148749695,
+            "rel_err": 0.04896158807185557
+          },
+          {
+            "label": "Priority rule latency (s)",
+            "ref_9": 0.768,
+            "ours": 0.7119209552826974,
+            "rel_err": 0.07301958947565446
+          },
+          {
+            "label": "Proxy Urgent",
+            "ref_9": 0.397,
+            "ours": 0.38760892631860366,
+            "rel_err": 0.023655097434247745
+          },
+          {
+            "label": "Proxy latency (s)",
+            "ref_9": 0.62,
+            "ours": 0.6193798795842863,
+            "rel_err": 0.0010001942188930444
+          }
+        ],
+        "MARE": 0.12659418848499174
+      },
+      "eval": {
+        "rows": [
+          {
+            "label": "No Offloading MDR",
+            "ref_9": 0.319,
+            "ours": 0.3158,
+            "rel_err": 0.010031347962382385
+          },
+          {
+            "label": "No Offloading Urgent",
+            "ref_9": 0.338,
+            "ours": 0.11080257222684538,
+            "rel_err": 0.6721817389738303
+          },
+          {
+            "label": "Priority rule MDR",
+            "ref_9": 0.424,
+            "ours": 0.4550666666666666,
+            "rel_err": 0.07327044025157224
+          },
+          {
+            "label": "Priority rule Urgent",
+            "ref_9": 0.765,
+            "ours": 0.792170175072361,
+            "rel_err": 0.03551656872204048
+          },
+          {
+            "label": "Priority rule latency (s)",
+            "ref_9": 0.768,
+            "ours": 0.70513344448732,
+            "rel_err": 0.08185749415713549
+          },
+          {
+            "label": "Proxy Urgent",
+            "ref_9": 0.397,
+            "ours": 0.35759188243961854,
+            "rel_err": 0.09926477974907175
+          },
+          {
+            "label": "Proxy latency (s)",
+            "ref_9": 0.62,
+            "ours": 0.6228857276525661,
+            "rel_err": 0.004654399439622769
+          }
+        ],
+        "MARE": 0.13953953846509362
+      }
+    },
+    "sev (scope offload)": {
+      "config": "configs/sev.yaml",
+      "setting": "sev",
+      "severity_scope": "offload",
+      "severity_a": 0.9110182580240892,
+      "l_loc": 1.3553658895137695,
+      "l_off": 0.33945789492916106,
+      "validation": {
+        "rows": [
+          {
+            "label": "No Offloading MDR",
+            "ref_9": 0.319,
+            "ours": 0.2998,
+            "rel_err": 0.06018808777429465
+          },
+          {
+            "label": "No Offloading Urgent",
+            "ref_9": 0.338,
+            "ours": 0.2909494657075302,
+            "rel_err": 0.13920276417890473
+          },
+          {
+            "label": "Priority rule MDR",
+            "ref_9": 0.424,
+            "ours": 0.4102,
+            "rel_err": 0.032547169811320706
+          },
+          {
+            "label": "Priority rule Urgent",
+            "ref_9": 0.765,
+            "ours": 0.793288948208303,
+            "rel_err": 0.03697901726575551
+          },
+          {
+            "label": "Priority rule latency (s)",
+            "ref_9": 0.768,
+            "ours": 0.7480686807061712,
+            "rel_err": 0.025952238663839652
+          },
+          {
+            "label": "Proxy Urgent",
+            "ref_9": 0.397,
+            "ours": 0.4121808866163705,
+            "rel_err": 0.038239009109245485
+          },
+          {
+            "label": "Proxy latency (s)",
+            "ref_9": 0.62,
+            "ours": 0.618651170932206,
+            "rel_err": 0.002175530754506433
+          }
+        ],
+        "MARE": 0.047897688222552456
+      },
+      "eval": {
+        "rows": [
+          {
+            "label": "No Offloading MDR",
+            "ref_9": 0.319,
+            "ours": 0.30446666666666666,
+            "rel_err": 0.045559038662486964
+          },
+          {
+            "label": "No Offloading Urgent",
+            "ref_9": 0.338,
+            "ours": 0.3108810579780314,
+            "rel_err": 0.08023355627801369
+          },
+          {
+            "label": "Priority rule MDR",
+            "ref_9": 0.424,
+            "ours": 0.4212000000000001,
+            "rel_err": 0.006603773584905457
+          },
+          {
+            "label": "Priority rule Urgent",
+            "ref_9": 0.765,
+            "ours": 0.7856429029941145,
+            "rel_err": 0.02698418692041115
+          },
+          {
+            "label": "Priority rule latency (s)",
+            "ref_9": 0.768,
+            "ours": 0.7396994019569502,
+            "rel_err": 0.03684973703522116
+          },
+          {
+            "label": "Proxy Urgent",
+            "ref_9": 0.397,
+            "ours": 0.36389372937939657,
+            "rel_err": 0.08339110987557544
+          },
+          {
+            "label": "Proxy latency (s)",
+            "ref_9": 0.62,
+            "ours": 0.6223388415807704,
+            "rel_err": 0.003772325130274769
+          }
+        ],
+        "MARE": 0.04048481821241266
+      }
+    }
+  },
+  "winner": "sev (scope offload)",
+  "winner_scope": "offload"
+}

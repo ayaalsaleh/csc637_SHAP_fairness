@@ -13,15 +13,18 @@ fit made heavy offloading slow (30-episode NG-SAC-M: 0.89 s, MDR 0.35), while
 a reported check, not a target.
 Mean latency is over delivered messages.
 Output: results/latency_calibration.json (load_config() picks it up).
+Base setting only (Step 2g): the sev setting fits l_loc, l_off and severity_a jointly with
+experiments/calibrate_severity.py; this script refuses a config with severity_a != 0.
 
-Run:  python -m experiments.calibrate_latency
+Run:  python -m experiments.calibrate_latency [--config configs/default.yaml]
 """
+import argparse
 import json
 
 from scipy.optimize import brentq
 
 from agents import NGSACProxy, NoOffloading, PriorityRule
-from env.config import RESULTS, load_config
+from env.config import load_config, results_dir
 from experiments.runner import evaluate
 
 TARGET_NO_OFFLOAD = 0.834   # [9] Table 6, No Offloading
@@ -35,8 +38,15 @@ def mean_latency(policy, cfg):
     return df.loc[df["delivered"], "latency"].mean()
 
 
-def main():
-    cfg = load_config()
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=None, help="default configs/default.yaml (base setting; ours, Step 2g)")
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config)
+    if cfg["patients"].get("severity_a", 0.0) != 0:
+        raise SystemExit("severity_a != 0: use python -m experiments.calibrate_severity --config "
+                         f"{args.config} (joint fit of l_loc, l_off and a, D10)")
+    res = results_dir(cfg)
 
     def f_loc(x):
         cfg["latency"]["l_loc"] = x
@@ -61,7 +71,7 @@ def main():
           f"(target {TARGET_NGSAC})")
     print(f"Check: priority rule latency {lat_prio:.3f} s ([9]: {CHECK_PRIORITY})")
 
-    RESULTS.mkdir(exist_ok=True)
+    res.mkdir(parents=True, exist_ok=True)
     out = {"l_loc": l_loc, "l_off": l_off,
            "targets": {"no_offloading": TARGET_NO_OFFLOAD, "ngsac_proxy": TARGET_NGSAC},
            "checks": {"priority_rule": {"ours": lat_prio, "ref_9": CHECK_PRIORITY}},
@@ -69,8 +79,8 @@ def main():
            "proxy": {"p_local": NGSACProxy.P_LOCAL, "servers": "uniform", "seed": 0},
            "decision": "D2 revised in Step 2e (2026-11-11)",
            "seeds": list(CAL_SEEDS), "scenario": "Normal"}
-    (RESULTS / "latency_calibration.json").write_text(json.dumps(out, indent=2))
-    print(f"Saved {RESULTS / 'latency_calibration.json'}")
+    (res / "latency_calibration.json").write_text(json.dumps(out, indent=2))
+    print(f"Saved {res / 'latency_calibration.json'}")
 
 
 if __name__ == "__main__":

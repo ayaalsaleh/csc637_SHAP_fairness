@@ -35,6 +35,21 @@ FEATURES = [
 ]
 
 
+SEVERITY_SCOPES = ("both", "offload")
+
+
+def severity_scope(cfg):
+    """patients.severity_scope (ours, Step 2h, D10): where the severity factor (1 + a HSS)
+    applies. "both" (default, Step 2g): local and offloaded complexity. "offload": offloaded
+    complexity only; local latency uses the base complexity U(0.5, 1.5), because [9]'s No
+    Offloading Urgent MDR (33.8 %) is close to its overall MDR (31.9 %, Table 13), i.e. local
+    processing looks class-blind in [9]. The observed msg_complexity is the offloaded c."""
+    scope = cfg["patients"].get("severity_scope", "both")
+    if scope not in SEVERITY_SCOPES:
+        raise ValueError(f"patients.severity_scope must be one of {SEVERITY_SCOPES}, got {scope!r}")
+    return scope
+
+
 class HospitalEnv(gym.Env):
     metadata = {"render_modes": []}
 
@@ -86,10 +101,18 @@ class HospitalEnv(gym.Env):
         score = float(self.vitals.score(v)[0])
         k = int(self.vitals.classify(np.array([score]))[0])
         lo, hi = self.cfg["patients"]["complexity"]
+        # D10 (ours, Step 2g): c = U(0.5, 1.5) x (1 + a x HSS). Same single uniform draw
+        # as before, so a = 0 gives exactly the base env's messages and random stream.
+        a = self.cfg["patients"].get("severity_a", 0.0)
+        c0 = float(self.rng.uniform(lo, hi))
+        c = c0 * (1.0 + a * score)
+        # Step 2h (ours): severity_scope "both" = the factor applies to local and offloaded
+        # processing (Step 2g); "offload" = only offloaded processing, local latency uses c0.
+        scope = severity_scope(self.cfg)
         self.msg = {
             "patient_id": p, "condition": cond, "hr": float(v[0]), "spo2": float(v[1]),
             "sbp": float(v[2]), "hss": score, "class_id": k, "class": CLASSES[k],
-            "complexity": float(self.rng.uniform(lo, hi)),
+            "complexity": c, "complexity_local": c if scope == "both" else c0,
         }
         if self.mode == "random":
             self.handler = int(self.rng.integers(self.devices.N))
@@ -102,12 +125,20 @@ class HospitalEnv(gym.Env):
         d = self.devices
         h = self.handler
         host = d.features(h) if h is not None else [0.0, 0.0, 0.0, 0.0, 0.0]
-        lo, hi = self.cfg["patients"]["complexity"]
-        msg = [self.msg["class_id"] / 2.0, (self.msg["complexity"] - lo) / (hi - lo),
+        msg = [self.msg["class_id"] / 2.0, self.complexity_feature(self.msg["complexity"]),
                min(self.msg["hss"], 1.0)]
         ratios = list(self.servers.ratios())
         net = d.network_features() + [float(np.mean(ratios))]
         return np.clip(np.array(host + msg + ratios + net, np.float32), 0.0, 1.0)
+
+    def complexity_feature(self, c):
+        """msg_complexity in [0, 1] (ours, Step 2g, D10): (c - lo) / (c_max - lo) with
+        c_max = hi x (1 + a), the largest complexity (HSS <= 1). For a = 0 this is the
+        base scaling (c - lo) / (hi - lo), so observations are unchanged; for a > 0 the
+        old scaling would exceed 1 and be clipped."""
+        lo, hi = self.cfg["patients"]["complexity"]
+        c_max = hi * (1.0 + self.cfg["patients"].get("severity_a", 0.0))
+        return (c - lo) / (c_max - lo)
 
     def potential(self):
         return self.servers.potential()
@@ -148,7 +179,7 @@ class HospitalEnv(gym.Env):
         else:
             lat_cfg = cfg["latency"]
             if action == 0:
-                latency = lat_cfg["l_loc"] * m["complexity"] / d.cpu[h]
+                latency = lat_cfg["l_loc"] * m["complexity_local"] / d.cpu[h]   # Step 2h scope
                 energy = cfg["energy"]["e_loc"]
                 d.storage[h] = min(100.0, d.storage[h] + cfg["devices"]["storage_per_local_task"])
             else:
@@ -173,6 +204,7 @@ class HospitalEnv(gym.Env):
         record = {
             "step": self.t, "patient_id": m["patient_id"], "condition": m["condition"],
             "class": m["class"], "hss": m["hss"], "complexity": m["complexity"],
+            "complexity_local": m["complexity_local"],
             "host_id": -1 if h is None else int(h),
             "host_type": "none" if h is None else d.type_names[d.type[h]],
             "migrated": self.migrated, "action": action,

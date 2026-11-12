@@ -49,19 +49,24 @@ Bouchemal et al., "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare",
 ## 4. The code
 
 ```
-configs/default.yaml   every setting, with its source ([9] or "plan")
+configs/default.yaml   every setting, with its source ([9] or "plan"); base setting (a = 0)
+configs/sev.yaml       main setting: same + severity_a, severity_scope offload (D10, Step 2h); outputs in results/sev/
+configs/sev_both.yaml  the Step 2g sev setting (severity_scope both), kept as a check; outputs in results/sev_both/
 env/                   HospitalEnv (Gymnasium): patients, devices, servers, reward ([9] Eqs. 2-6, 10-11, 14)
 agents/rules.py        No Offloading, priority rule (training-free)
 agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py)
 fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
-experiments/           calibrate_scenarios, calibrate_latency, run_baselines, train, evaluate, runner
+experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, runner
 tests/                 pytest sanity checks
-results/               scenario_mix.json, latency_calibration.json (frozen), *.csv summaries,
+results/               base setting: scenario_mix.json (shared), latency_calibration.json (frozen), *.csv summaries,
                        logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
+results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries)
+results/sev_both/      Step 2g sev setting (scope both), sensitivity check; results/scope_comparison.json = Step 2h rule
 docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
 ```
 
 - **Environment:** Windows, PowerShell, VS Code, folder `C:\csc637_SHAP_fairness`, virtual environment `.venv`. Use `python -m pip` and `python -m <module>`. All commands run from the project root.
+- **Settings (Step 2g, 2h):** `results/sev/` (configs/sev.yaml, D10, severity_scope offload) is the MAIN setting; `results/sev_both/` (scope both, the Step 2g sev) and `results/` (base, configs/default.yaml, a = 0) are sensitivity checks. Pass `--config configs/sev.yaml` to every script for main results; never mix logs of the two settings.
 - **Every metric, theta, SHAP result and plot is computed from the Parquet logs only**, so every number in the paper can be regenerated.
 
 **Decisions** (details in README section 5 and in the plan, section 17):
@@ -77,6 +82,7 @@ docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PR
 | D7 | Connectivity decay as in [9] Eq. 14 (0.05) |
 | D8 | Urgent/Alert shares matched; Normal-patient share raised only as needed |
 | D9 | A dead device loses only local tasks |
+| D10 | Complexity grows with severity, for offloaded processing only (Step 2h, `severity_scope: offload`): c = U(0.5, 1.5) x (1 + a x HSS) on servers, base U(0.5, 1.5) locally; a, l_loc, l_off fitted jointly so the NG-SAC-M proxy's Urgent on-time = 39.7 % ([9] Table 13): a = 0.911, l_loc = 1.355 s, l_off = 0.339 s. Scope chosen over "both" (Step 2g, a = 0.881) by the smaller MARE vs [9]'s 7 Normal numbers (4.8 % vs 12.7 %) |
 
 ## 5. Rules
 

@@ -8,38 +8,49 @@ summary table (mean over the 30 runs).
 
 Run:  python -m experiments.run_baselines            (all 30 runs)
       python -m experiments.run_baselines --runs 5   (quick check)
+      python -m experiments.run_baselines --split validation   (seeds 100-109; files get _val)
+--split validation (ours, Step 2f) gives the validation logs needed for beta selection
+(plan section 13) and writes results/baseline_summary_val.csv.
+--config configs/sev.yaml (Step 2g, D10) writes everything to results/sev/ instead.
 """
 import argparse
+from pathlib import Path
 
 import pandas as pd
 
 from agents import BASELINES, CALIBRATION
-from env.config import RESULTS, load_config
-from experiments.runner import EVAL_SEEDS, SCENARIOS, evaluate
+from env.config import load_config, results_dir
+from experiments.runner import SCENARIOS, SPLITS, evaluate, log_name, summary_name
 from fairness import summarize
 
 COLS = ["MDR", "MDR_urg", "D_I", "D_A", "D_U", "latency", "energy",
         "offload_pct", "dropped_pct", "inversions", "server_jain", "share_U", "share_A"]
 
 
-def main():
+def main(argv=None, cfg=None, logdir=None, outdir=None):
+    """argv/cfg/logdir/outdir can be passed by tests; default = command line, config, results/."""
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", type=int, default=len(EVAL_SEEDS))
-    args = ap.parse_args()
+    ap.add_argument("--runs", type=int, default=None, help="default: all seeds of the split")
+    ap.add_argument("--split", default="eval", choices=list(SPLITS),
+                    help="eval = seeds 42-71; validation = seeds 100-109")
+    ap.add_argument("--config", default=None,
+                    help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
+                         "outputs go to that setting's results folder; ours, Step 2g)")
+    args = ap.parse_args(argv)
 
-    cfg = load_config()
+    cfg = cfg or load_config(args.config)
     if not cfg["latency"]["calibrated"]:
         print("WARNING: latencies are not calibrated yet "
-              "(run python -m experiments.calibrate_latency first).")
-    seeds = EVAL_SEEDS[: args.runs]
-    logdir = RESULTS / "logs"
+              "(run the calibration of this setting first: calibrate_latency / calibrate_severity).")
+    seeds = SPLITS[args.split][: args.runs]
+    logdir = Path(logdir) if logdir else results_dir(cfg) / "logs"
     logdir.mkdir(parents=True, exist_ok=True)
 
     tables = []
     for name, cls in {**BASELINES, **CALIBRATION}.items():
         logs = evaluate(cls(), seeds=seeds, cfg=cfg)
         for sc, g in logs.groupby("scenario"):
-            g.to_parquet(logdir / f"{name}_seed0_{sc}.parquet", index=False)
+            g.to_parquet(logdir / log_name(f"{name}_seed0", sc, args.split), index=False)
         per_run = summarize(logs)
         tables.append(per_run.groupby(["method", "scenario"])[COLS].mean())
 
@@ -47,8 +58,10 @@ def main():
     pd.set_option("display.width", 200)
     pd.set_option("display.float_format", lambda x: f"{x:.3f}")
     print(summary)
-    summary.to_csv(RESULTS / "baseline_summary.csv")
-    print(f"\nLogs in {logdir}\nSummary in {RESULTS / 'baseline_summary.csv'}")
+    out = (Path(outdir) if outdir else results_dir(cfg)) / summary_name("baseline_summary", args.split)
+    summary.to_csv(out)
+    print(f"\nLogs in {logdir}\nSummary in {out}")
+    return summary
 
 
 if __name__ == "__main__":

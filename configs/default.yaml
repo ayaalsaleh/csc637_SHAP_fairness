@@ -2,6 +2,13 @@
 # Every value says where it comes from:
 #   [9] = Bouchemal et al., "NG-SAC-M", Computer Networks 287 (2026)
 #   plan = our PROJECT_PLAN.html (our own documented choice)
+#
+# Two settings (Step 2g, decision D10). This file is the BASE setting (severity_a = 0,
+# outputs in results/), kept as the sensitivity check. The MAIN setting from Step 2g on is
+# configs/sev.yaml (identical except `setting` and patients.severity_a; outputs in
+# results/sev/). Every script takes --config (default: this file).
+
+setting: base             # output folder: results/ (base) or results/<setting>/   ours, Step 2g
 
 shift:
   T: 500                  # steps per shift, 1 step = 1 minute (~8.3 h)   [9] Sec. 5.2
@@ -23,6 +30,12 @@ patients:
   # correlations HR-SpO2, HR-SBP, SpO2-SBP                                  [9] Sec. 5.1
   corr: {hr_spo2: -0.304, hr_sbp: 0.081, spo2_sbp: -0.018}
   complexity: [0.5, 1.5]  # computational complexity c ~ U[0.5, 1.5]       plan (D1)
+  # D10 (Step 2g): c = U[0.5, 1.5] x (1 + severity_a x HSS). 0 = base env (complexity
+  # independent of severity). configs/sev.yaml fits it to [9]'s Urgent MDR 39.7 % (Table 13).
+  severity_a: 0.0
+  # Step 2h (ours): where the severity factor applies. both = local and offloaded complexity
+  # (Step 2g); offload = offloaded only, local latency uses the base U[0.5, 1.5] (see configs/sev_offload.yaml).
+  severity_scope: both
 
 # Table 4 of [9]: target shares (%) of Urgent and Alert messages and of
 # Normal-condition patients. The condition mix that reproduces them is

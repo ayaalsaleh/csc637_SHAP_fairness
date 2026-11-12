@@ -5,12 +5,14 @@ We build our own simulation of the hospital network of NG-SAC-M [9]
 (Bouchemal et al., *Computer Networks* 287, 2026), implement NG-SAC-M in it,
 and compare it with baselines and our SHAP-guided fairness correction.
 
-**Status (Nov 11, 2026): Step 2e done.** ℓ_off is recalibrated on a heavy-offloading
-NG-SAC-M proxy (D2 revised) and the baselines are rerun (section 3). NG-SAC-M is reviewed
-against [9] and tested; the static fairness penalty is a reward add-on (section 3c).
-The old 30-episode NG-SAC-M check used the old ℓ_off and must be redone.
-Next: redo the 30-episode check, then Step 2d (full runs on the GPU).
-
+**Status (Nov 12, 2026): Step 2h done (severity scope chosen; calibration + baselines redone).**
+Main setting "sev" (configs/sev.yaml, outputs in results/sev/): message complexity grows with
+severity (D10) for **offloaded processing only** (`patients.severity_scope: offload`); local
+processing is class-blind, as [9]'s No Offloading row suggests. Chosen over scope "both" by a
+fixed rule (mean absolute relative error vs [9]'s 7 Normal numbers: 4.8 % vs 12.7 %, validation
+seeds; results/scope_comparison.json). Fitted: a = 0.911, l_loc = 1.355 s, l_off = 0.339 s.
+The Step 2g sev setting is kept as "sev_both" (results/sev_both/), the base setting (results/,
+a = 0) as the sensitivity check. Next: NG-SAC-M in sev, seeds 0-2, 300 episodes.
 ---
 
 ## 1. Setup (once per computer)
@@ -64,7 +66,88 @@ df = pd.read_parquet("results/logs/priority_rule_seed0_Normal.parquet")
 df.groupby("class")["on_time"].mean()      # D_k per class
 ```
 
-## 3. Current results (30 runs per scenario)
+## 2b. Settings: sev (main), sev_both and base (sensitivity checks)
+
+From Step 2g on, every script takes `--config`:
+
+| Setting | Config | Complexity | Outputs | Role |
+|---|---|---|---|---|
+| sev | `configs/sev.yaml` | offloaded: c = U(0.5, 1.5) × (1 + a·HSS); local: U(0.5, 1.5) | `results/sev/` | **main** (Step 2h) |
+| sev_both | `configs/sev_both.yaml` | c = U(0.5, 1.5) × (1 + a·HSS), local and offloaded | `results/sev_both/` | check (the Step 2g sev) |
+| base | `configs/default.yaml` (default) | c = U(0.5, 1.5) (a = 0) | `results/` | sensitivity check |
+
+The configs differ only in `setting`, `patients.severity_a` and `patients.severity_scope`
+(`both` by default, so the base and Step 2g results are unchanged). Calibration files, logs,
+runs and summaries never mix: `env.config.results_dir(cfg)` gives the folder, load_config
+refuses a calibration file fitted with another scope, and evaluate.py refuses a model trained
+in another setting (meta.json stores `setting`, `severity_a`, `severity_scope`).
+`results/scenario_mix.json` is shared (the condition mix does not depend on complexity).
+With a = 0 the env is bit-identical to the base env (tests/test_step2g.py; base logs rerun
+identically after Step 2h too). Logs have a `complexity_local` column (the complexity used if
+processed locally; equal to `complexity` in scope both).
+
+```powershell
+python -m experiments.calibrate_severity --config configs/sev.yaml   # ~1 min -> results/sev/latency_calibration.json
+python -m experiments.run_baselines --config configs/sev.yaml        # + --split validation
+python -m experiments.compare_scope                                  # sev_both vs sev -> results/scope_comparison.json
+python -m experiments.train --config configs/sev.yaml --seed 0 --episodes 300
+python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ngsac_m_seed0
+```
+
+**Why (D10).** In the base env, NG-SAC-M is class-blind (D_I ≈ D_A ≈ D_U ≈ 0.80), while [9]
+reports MDR 72.8 % but Urgent MDR 39.7 % (Table 13) and 38.6-40.4 % Urgent in all scenarios
+(Table 15), without saying why. As for latency (D2), we calibrate to the published result.
+[9] reports only overall and Urgent MDR; Alert and Informative are outputs of our model.
+
+**Why offload scope (Step 2h).** With severity scaling local complexity too (sev_both), No
+Offloading's Urgent rate is 11 % (eval) vs [9]'s 33.8 %; in [9] it is close to No Offloading's
+overall MDR (31.9 %), so [9]'s local processing looks class-blind. Rule fixed before running:
+the smaller mean absolute relative error (MARE) against [9]'s 7 Normal numbers wins
+(`experiments/compare_scope.py`, per-run means from the Parquet logs, Normal; decided on the
+validation seeds 100-109, eval seeds 42-71 as a check):
+
+| [9] Normal number | [9] | sev_both, val | sev (offload), val | sev_both, eval | sev (offload), eval |
+|---|---|---|---|---|---|
+| No Offloading MDR | 31.9 % | 31.4 % | 30.0 % | 31.6 % | 30.4 % |
+| No Offloading Urgent | 33.8 % | 10.9 % | 29.1 % | 11.1 % | 31.1 % |
+| Priority rule MDR | 42.4 % | 44.4 % | 41.0 % | 45.5 % | 42.1 % |
+| Priority rule Urgent | 76.5 % | 80.2 % | 79.3 % | 79.2 % | 78.6 % |
+| Priority rule latency | 0.768 s | 0.712 s | 0.748 s | 0.705 s | 0.740 s |
+| Proxy Urgent | 39.7 % | 38.8 % | 41.2 % | 35.8 % | 36.4 % |
+| Proxy latency | 0.62 s | 0.619 s | 0.619 s | 0.623 s | 0.622 s |
+| **MARE** | | 12.7 % | **4.8 %** | 14.0 % | **4.0 %** |
+
+**Joint calibration of sev** (`experiments/calibrate_severity.py`, Normal, seeds 1000-1009,
+pooled rates; results/sev/latency_calibration.json). In scope offload l_loc does not depend on
+a, so it equals the base value.
+
+| Fitted | Target ([9]) | Ours |
+|---|---|---|
+| l_loc = 1.3554 s | No Offloading latency 0.834 s (Table 6) | 0.834 s |
+| l_off = 0.3395 s | NG-SAC-M proxy latency 0.62 s (Table 6) | 0.620 s |
+| a = 0.9110 | proxy Urgent on-time 39.7 % (Table 13) | 39.8 % |
+
+| Check (not fitted) | Ours (calibration seeds) | [9] |
+|---|---|---|
+| Proxy overall MDR, Normal | 64.7 % | 72.8 % |
+| Proxy Alert / Informative, Normal | 58.2 % / 67.6 % | not reported |
+| Proxy Urgent, Flu / COVID / Mass Casualty | 37.1 / 38.5 / 38.7 % | 38.6-40.4 % (Table 15) |
+| Priority rule latency / MDR / Urgent, Normal | 0.733 s / 42.5 % / 73.0 % | 0.768 s / 42.4 % / 76.5 % |
+| No Offloading MDR / Urgent, Normal | 30.5 % / 30.5 % | 31.9 % / 33.8 % |
+
+**Baselines in sev, Normal, evaluation seeds 42-71** (`results/sev/baseline_summary.csv`, per-run means):
+
+| Method | MDR | D_I | D_A | D_U | Latency | [9] MDR / Urgent / latency |
+|---|---|---|---|---|---|---|
+| No Offloading | 0.304 | 0.302 | 0.315 | 0.311 | 0.840 s | 31.9 % / 33.8 % / 0.834 s |
+| Priority rule | 0.421 | 0.302 | 0.916 | 0.786 | 0.740 s | 42.4 % / 76.5 % / 0.768 s |
+| NG-SAC-M proxy* | 0.646 | 0.682 | 0.548 | 0.364 | 0.622 s | 72.8 % / 39.7 % / 0.62 s |
+
+\* calibration only, class-blind; not a baseline. Only about 25 Urgent messages per Normal
+shift, so the proxy's Urgent rate is noisy (36.4 % eval, 41.2 % validation, 39.8 % calibration).
+The Step 2g numbers of sev_both are in docs/PROGRESS.md (Step 2g entry) and results/sev_both/.
+
+## 3. Base-setting results (30 runs per scenario; sensitivity check since Step 2g)
 
 Latency calibration revised in Step 2e (D2, Nov 11): ℓ_loc = 1.355 s (No Offloading → 0.834 s),
 ℓ_off = 0.407 s (NG-SAC-M proxy → 0.620 s). Before, ℓ_off = 0.640 s (fitted on the priority rule).
@@ -160,7 +243,9 @@ Runs go to `results/runs/static_penalty_b<beta>_seed<s>/`, and logs go to
 ## 4. Code layout
 
 ```
-configs/default.yaml        every setting, with its source ([9] or "plan")
+configs/default.yaml        every setting, with its source ([9] or "plan"); base setting
+configs/sev.yaml            main setting: same, plus severity_a and severity_scope offload (D10, Step 2h); results/sev/
+configs/sev_both.yaml       the Step 2g sev setting (severity_scope both), kept as a check; results/sev_both/
 env/
   config.py                 loads the YAML + calibration files
   patients.py               vitals (Table 3), HSS and classes (Eqs. 2-3)
@@ -173,7 +258,9 @@ reward/                     reward add-ons: static_penalty.py (later F_SHAP, V1-
 fairness/metrics.py         D_k, q_k, CTFI, inversions, MDR, server-load Jain
 experiments/
   calibrate_scenarios.py    step 2
-  calibrate_latency.py      step 3
+  calibrate_latency.py      step 3 (base setting)
+  calibrate_severity.py     sev settings: joint fit of a, l_loc, l_off (D10)
+  compare_scope.py          Step 2h: severity_scope choice by MARE vs [9]'s 7 Normal numbers
   run_baselines.py          step 4
   runner.py                 runs a policy for full shifts and collects logs
 tests/                      sanity checks (env, agent, reward add-ons)
@@ -208,6 +295,14 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   `false` (default): only local processing needs a live device. This reproduces [9] Table 13
   (priority rule 39.2 % / 74.1 % Urgent vs 42.4 % / 76.5 %). With `true` it drops to about
   35 % / 52 %.
+- **D10 — severity-dependent complexity** (Step 2g, approved by Aya and Nakhoul, Nov 12;
+  `patients.severity_a`, `patients.severity_scope`). Offloaded complexity c = U(0.5, 1.5) × (1 + a·HSS);
+  since Step 2h (scope offload) local latency uses the base U(0.5, 1.5) draw. a fitted jointly with
+  l_loc and l_off so the NG-SAC-M proxy's Urgent on-time rate is [9]'s 39.7 % (a = 0.911). Scope
+  chosen by the smaller MARE vs [9]'s 7 Normal numbers (4.8 % vs 12.7 % for scope both). The
+  msg_complexity feature is the offloaded c scaled by (c − 0.5) / (1.5(1 + a) − 0.5), the old
+  scaling for a = 0. Main setting: sev (results/sev/); sev_both (Step 2g, results/sev_both/) and
+  base (a = 0, results/) are sensitivity checks.
 - **Undelivered messages' reward** (our choice): only the battery term remains, so a drop earns nothing.
 
 ## 6. Where to run
