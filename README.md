@@ -325,6 +325,8 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   theta (revised Nov 13; pairs where NG-SAC-M sets the target, q_k = 1, are left out). κ is fixed once before training and saved in `results/sev/shap_selection.json`;
   V1-V3 get their own κ by the same rule. Static penalty and ours then use the same β grid
   {0.05, 0.1, 0.2, 0.5} and the same selection rule.
+  Features constant within a class (msg_class) are excluded from F*_k and from V2's draw before
+  ranking, since |x − x̄| = 0 (Nov 13).
 - **SHAP explainer** (Step 3a, ours). shap's DeepExplainer has no rule for `nn.LayerNorm` (our actor,
   [9] Sec. 5.2), and its values fail the additivity check. We use GradientExplainer (expected
   gradients) on the logit of the action taken; its values sum to the logit change within about

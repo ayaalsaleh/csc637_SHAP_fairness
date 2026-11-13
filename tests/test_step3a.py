@@ -264,6 +264,16 @@ def test_select_features_rule():
     assert sel["features"][0] == "host_battery" and len(sel["features"]) == 3
     assert sel["filled"] == sel["features"][1:] == ["load_s2", "load_s4"]
     assert sum(sel["omega"].values()) == pytest.approx(1.0)
+    # msg_class (constant within a class) is excluded before ranking, even with the largest
+    # |Delta| in every seed; the next by mean |Delta| fills its place
+    deltas = {0: d(msg_class=2., host_battery=.9, msg_hss=.5, load_s1=.4),
+              1: d(msg_class=2., host_battery=.8, msg_hss=.6, load_s1=.3),
+              2: d(msg_class=2., host_battery=.7, msg_hss=.4, load_s1=.2)}
+    sel = shap_select.select_features(deltas)
+    assert sel["features"] == ["host_battery", "msg_hss", "load_s1"]
+    assert sel["excluded"] == ["msg_class"] and "msg_class" not in sel["counts"]
+    assert all("msg_class" not in t for t in sel["top_per_seed"].values())
+    assert sel["mean_abs_delta"]["msg_class"] == pytest.approx(2.0)      # kept for the plots
 
 
 def test_compute_kappa():

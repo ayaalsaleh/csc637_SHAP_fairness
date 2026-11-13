@@ -9,6 +9,9 @@ all 4 scenarios pooled):
      action; default the logit, --output prob for the softmax probability);
   4. per class k: up to 1,000 late and 1,000 on-time messages (random, fixed seed);
      Delta_kf = mean phi(late) - mean phi(on-time).
+Features constant within a class (CONSTANT_IN_CLASS: msg_class) are excluded before ranking,
+since |x - xbar| = 0 for every class-k message and their term would always be 0 (ours; recorded
+as "excluded" per class in the JSON; V2 uses the same pool).
 Across seeds: F*_k = the features in a seed's top 3 by |Delta_kf| in at least 2 of the 3 seeds
 (if more than 3 qualify: the 3 with the largest mean |Delta|; if fewer, filled with the next by
 mean |Delta| over seeds, listed under "filled"); omega_kf = mean |Delta_kf| over seeds,
@@ -149,16 +152,19 @@ def seed_deltas(phi_df):
 
 
 # ---------------------------------------------------------------- selection
-def select_features(deltas, top=3, min_seeds=2):
+def select_features(deltas, top=3, min_seeds=2, exclude=CONSTANT_IN_CLASS):
     """deltas: {seed: {feature: Delta}} for one class. Returns the selection dict (plan section 12):
     features in the top `top` by |Delta| of at least `min_seeds` seeds; capped / filled to `top`
-    by mean |Delta| over seeds; omega = mean |Delta| normalised over the selection."""
+    by mean |Delta| over seeds; omega = mean |Delta| normalised over the selection.
+    `exclude` (default msg_class) is removed before ranking: constant within a class, so
+    |x - xbar| = 0 and its term would always be 0 (ours). mean_abs_delta keeps all 16 features."""
     seeds = sorted(deltas)
+    cand = [f for f in FEATURES if f not in exclude]
     absd = {s: {f: abs(deltas[s][f]) for f in FEATURES} for s in seeds}
     mean_abs = {f: float(np.nanmean([absd[s][f] for s in seeds])) for f in FEATURES}
-    tops = {s: sorted(FEATURES, key=lambda f: -np.nan_to_num(absd[s][f], nan=-1))[:top] for s in seeds}
-    counts = {f: sum(f in tops[s] for s in seeds) for f in FEATURES}
-    by_mean = sorted(FEATURES, key=lambda f: -mean_abs[f])            # stable: FEATURES order on ties
+    tops = {s: sorted(cand, key=lambda f: -np.nan_to_num(absd[s][f], nan=-1))[:top] for s in seeds}
+    counts = {f: sum(f in tops[s] for s in seeds) for f in cand}
+    by_mean = sorted(cand, key=lambda f: -mean_abs[f])                # stable: FEATURES order on ties
     qualified = [f for f in by_mean if counts[f] >= min_seeds]
     chosen = qualified[:top]
     filled = [f for f in by_mean if f not in chosen][: top - len(chosen)]
@@ -166,6 +172,7 @@ def select_features(deltas, top=3, min_seeds=2):
     total = sum(mean_abs[f] for f in chosen)
     omega = {f: (mean_abs[f] / total if total > 0 else 1.0 / len(chosen)) for f in chosen}
     return {"features": chosen, "omega": omega, "filled": filled,
+            "excluded": [f for f in FEATURES if f in exclude],
             "dropped_over_top": qualified[top:], "counts": counts,
             "top_per_seed": {str(s): tops[s] for s in seeds}, "mean_abs_delta": mean_abs,
             "delta_per_seed": {str(s): deltas[s] for s in seeds}}
@@ -351,8 +358,7 @@ def main(argv=None, cfg=None, logdir=None):
         sel = select_features({s: deltas[k][s]["delta"] for s in args.seeds}, args.top, args.min_seeds)
         sel.update(xbar=xbar[k], v2_feature=v2[k],
                    n_late={str(s): deltas[k][s]["n_late"] for s in args.seeds},
-                   n_on_time={str(s): deltas[k][s]["n_on_time"] for s in args.seeds},
-                   selected_constant_in_class=[f for f in sel["features"] if f in CONSTANT_IN_CLASS])
+                   n_on_time={str(s): deltas[k][s]["n_on_time"] for s in args.seeds})
         classes[k] = sel
 
     # D12: kappa over all late messages of pi_0 (validation, all seeds and scenarios)
@@ -373,6 +379,9 @@ def main(argv=None, cfg=None, logdir=None):
            "output": f"{args.output} of the action taken", "nsamples": args.nsamples,
            "n_background": args.background, "background": "stratified by class, equal numbers",
            "per_group": args.per_group, "top": args.top, "min_seeds": args.min_seeds,
+           "excluded_constant_in_class": CONSTANT_IN_CLASS,
+           "exclusion_rule": "features constant within a class are excluded from F*_k and V2 "
+                             "before ranking, since |x - xbar| = 0",
            "sample_seed": args.sample_seed, "seconds_per_seed": timing, "features": FEATURES,
            "theta_file": str(theta_path), "theta": theta, "D_k_pi0": d_pi0,
            "static_weights": cfg["static_penalty"]["weights"],

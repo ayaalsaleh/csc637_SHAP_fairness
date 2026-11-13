@@ -33,6 +33,16 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-13: Step 3b: exclude features constant within a class from F*_k
+- Changed: experiments/shap_select.py: select_features() drops CONSTANT_IN_CLASS (msg_class) before ranking (top per seed, counts, fill by mean |Delta|); records "excluded" per class and "excluded_constant_in_class" + "exclusion_rule" at top level; removed the now-empty "selected_constant_in_class"; module docstring updated. V2 already used the same pool (draw_v2).
+- Changed: tests/test_step3a.py: test_select_features_rule checks msg_class is excluded even with the largest |Delta| and the next feature fills its place.
+- Changed: README.md: one line under D12 ("features constant within a class are excluded, since |x - xbar| = 0").
+- Commands: .venv/Scripts/python -m pytest -q -> 76 passed, 1 skipped.
+- Results: none new. The existing results/sev/shap_selection.json (made before this fix) has Urgent F* = host_battery, net_weak_share, msg_class, so it is stale: F*_Urgent, omega and kappa (ours 26.67, v1 5.53, v2 39.93, v3 42.80) must be regenerated.
+- Problems / questions for Aya: rerun `python -m experiments.shap_select --config configs/sev.yaml` (about 30-35 min, Aya's terminal), then check F*_Urgent and kappa before the beta screen.
+- Next: Aya reruns shap_select; then Step 3c beta screen for ours.
+
+
 ---
 
 ### 2026-11-13: Step 3a fix: D12 kappa over active (scenario, class) pairs; theta frozen

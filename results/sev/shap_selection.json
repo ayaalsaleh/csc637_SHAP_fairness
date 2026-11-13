@@ -1,0 +1,632 @@
+{
+  "step": "B",
+  "plan": "plan section 12; D11 (theta), D12 (kappa)",
+  "setting": "sev",
+  "date": "2026-11-13",
+  "git_commit": "600959a",
+  "policy": "ngsac_m",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "split": "validation",
+  "explainer": "shap.GradientExplainer",
+  "explainer_note": "DeepExplainer has no rule for nn.LayerNorm (additivity fails), so GradientExplainer (expected gradients) is used; see module docstring",
+  "output": "logit of the action taken",
+  "nsamples": 200,
+  "n_background": 256,
+  "background": "stratified by class, equal numbers",
+  "per_group": 1000,
+  "top": 3,
+  "min_seeds": 2,
+  "excluded_constant_in_class": [
+    "msg_class"
+  ],
+  "exclusion_rule": "features constant within a class are excluded from F*_k and V2 before ranking, since |x - xbar| = 0",
+  "sample_seed": 0,
+  "seconds_per_seed": {
+    "0": 247.6,
+    "1": 260.5,
+    "2": 289.7
+  },
+  "features": [
+    "host_battery",
+    "host_storage",
+    "host_connectivity",
+    "host_cpu",
+    "host_type",
+    "msg_class",
+    "msg_complexity",
+    "msg_hss",
+    "load_s1",
+    "load_s2",
+    "load_s3",
+    "load_s4",
+    "load_s5",
+    "net_avg_battery",
+    "net_weak_share",
+    "net_avg_utilization"
+  ],
+  "theta_file": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json",
+  "theta": {
+    "Normal": {
+      "Informative": 0.8375783730475224,
+      "Alert": 0.9248882668265244,
+      "Urgent": 0.793288948208303
+    },
+    "FluOutbreak": {
+      "Informative": 0.8319823931183548,
+      "Alert": 0.7689922767875303,
+      "Urgent": 0.6173598890553912
+    },
+    "COVIDWave": {
+      "Informative": 0.8214281081179139,
+      "Alert": 0.6515853016736067,
+      "Urgent": 0.4950826507211608
+    },
+    "MassCasualty": {
+      "Informative": 0.8063745158967276,
+      "Alert": 0.6164531399538709,
+      "Urgent": 0.47331631041268096
+    }
+  },
+  "D_k_pi0": {
+    "Normal": {
+      "Informative": 0.8375783730475224,
+      "Alert": 0.6600291202803257,
+      "Urgent": 0.5166512536745802
+    },
+    "FluOutbreak": {
+      "Informative": 0.8319823931183548,
+      "Alert": 0.659371340147955,
+      "Urgent": 0.49784017843123296
+    },
+    "COVIDWave": {
+      "Informative": 0.8214281081179139,
+      "Alert": 0.6515853016736067,
+      "Urgent": 0.487302477568284
+    },
+    "MassCasualty": {
+      "Informative": 0.8063745158967276,
+      "Alert": 0.6164531399538709,
+      "Urgent": 0.47331631041268096
+    }
+  },
+  "static_weights": {
+    "Informative": 0.25,
+    "Alert": 0.5,
+    "Urgent": 1.0
+  },
+  "kappa": {
+    "ours": 24.75191046139171,
+    "v1": 5.528725975547764,
+    "v2": 39.930106927458745,
+    "v3": 42.80385660613516
+  },
+  "kappa_detail": {
+    "ours": {
+      "kappa": 24.75191046139171,
+      "mean_static": 0.7878562115850252,
+      "mean_unscaled": 0.03183011722727147,
+      "n_late": 5369,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    },
+    "v1": {
+      "kappa": 5.528725975547764,
+      "mean_static": 0.7878562115850252,
+      "mean_unscaled": 0.14250230795838412,
+      "n_late": 5369,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    },
+    "v2": {
+      "kappa": 39.930106927458745,
+      "mean_static": 0.7878562115850252,
+      "mean_unscaled": 0.01973088158807909,
+      "n_late": 5369,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    },
+    "v3": {
+      "kappa": 42.80385660613516,
+      "mean_static": 0.7878562115850252,
+      "mean_unscaled": 0.01840619687227202,
+      "n_late": 5369,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    }
+  },
+  "kappa_rule": "D12 (revised Nov 13): mean static penalty per late message / mean unscaled term per late message, both at beta = 1, over the late messages of pi_0 (validation, 3 seeds) in (scenario, class) pairs with q_k < 1 under the frozen theta",
+  "classes": {
+    "Informative": {
+      "features": [
+        "host_battery",
+        "net_weak_share",
+        "msg_hss"
+      ],
+      "omega": {
+        "host_battery": 0.43968668778080416,
+        "net_weak_share": 0.3975989455384357,
+        "msg_hss": 0.16271436668076017
+      },
+      "filled": [],
+      "excluded": [
+        "msg_class"
+      ],
+      "dropped_over_top": [],
+      "counts": {
+        "host_battery": 3,
+        "host_storage": 0,
+        "host_connectivity": 0,
+        "host_cpu": 0,
+        "host_type": 0,
+        "msg_complexity": 0,
+        "msg_hss": 2,
+        "load_s1": 1,
+        "load_s2": 0,
+        "load_s3": 0,
+        "load_s4": 0,
+        "load_s5": 0,
+        "net_avg_battery": 0,
+        "net_weak_share": 3,
+        "net_avg_utilization": 0
+      },
+      "top_per_seed": {
+        "0": [
+          "net_weak_share",
+          "host_battery",
+          "msg_hss"
+        ],
+        "1": [
+          "host_battery",
+          "net_weak_share",
+          "msg_hss"
+        ],
+        "2": [
+          "host_battery",
+          "net_weak_share",
+          "load_s1"
+        ]
+      },
+      "mean_abs_delta": {
+        "host_battery": 0.4224406010952753,
+        "host_storage": 0.06635229428851652,
+        "host_connectivity": 0.017881421360083114,
+        "host_cpu": 0.01995101980487968,
+        "host_type": 0.013644533087673376,
+        "msg_class": 0.05389978496489722,
+        "msg_complexity": 0.013991195535245964,
+        "msg_hss": 0.15633212643846228,
+        "load_s1": 0.14155010214740388,
+        "load_s2": 0.02891465888762231,
+        "load_s3": 0.03011499781619008,
+        "load_s4": 0.025868383219932845,
+        "load_s5": 0.01265463224902602,
+        "net_avg_battery": 0.049571549040531925,
+        "net_weak_share": 0.38200369084596447,
+        "net_avg_utilization": 0.009585473857581185
+      },
+      "delta_per_seed": {
+        "0": {
+          "host_battery": 0.39072801149937203,
+          "host_storage": 0.0809342665209547,
+          "host_connectivity": 0.01899805172693554,
+          "host_cpu": 0.03833483381433721,
+          "host_type": 0.02227762019975987,
+          "msg_class": 0.06835226703909314,
+          "msg_complexity": 0.022835364689043507,
+          "msg_hss": 0.21830098630467942,
+          "load_s1": -0.1787415445026312,
+          "load_s2": 0.018317812683907947,
+          "load_s3": -0.03040651591978047,
+          "load_s4": -0.01994365994560584,
+          "load_s5": -0.002382230306663735,
+          "net_avg_battery": -0.025706646813330652,
+          "net_weak_share": 0.4955905370259035,
+          "net_avg_utilization": 0.01877145753183061
+        },
+        "1": {
+          "host_battery": 0.566805372884378,
+          "host_storage": 0.08598649699342266,
+          "host_connectivity": 0.023984201973368098,
+          "host_cpu": 0.016022023420646365,
+          "host_type": -0.0031567178371064517,
+          "msg_class": -0.03466255489661922,
+          "msg_complexity": -0.006294777979567134,
+          "msg_hss": 0.1709929726633555,
+          "load_s1": 0.1503889817606714,
+          "load_s2": -0.02295372736316724,
+          "load_s3": -0.05963130981917924,
+          "load_s4": -0.0017147353526338546,
+          "load_s5": 0.030706092809509526,
+          "net_avg_battery": -0.07107202049085508,
+          "net_weak_share": 0.3871970430029106,
+          "net_avg_utilization": -0.006103073868976613
+        },
+        "2": {
+          "host_battery": 0.30978841890207587,
+          "host_storage": 0.032136119351172214,
+          "host_connectivity": 0.0106620103799457,
+          "host_cpu": 0.005496202179655477,
+          "host_type": -0.015499261226153804,
+          "msg_class": 0.05868453295897928,
+          "msg_complexity": -0.01284344393712725,
+          "msg_hss": 0.07970242034735195,
+          "load_s1": -0.09551978017890905,
+          "load_s2": -0.04547243661579175,
+          "load_s3": 0.0003071677096105202,
+          "load_s4": -0.05594675436155884,
+          "load_s5": -0.004875573630904795,
+          "net_avg_battery": 0.05193597981741005,
+          "net_weak_share": 0.2632234925090792,
+          "net_avg_utilization": 0.003881890171936332
+        }
+      },
+      "xbar": {
+        "host_battery": 0.5989666979497099,
+        "host_storage": 0.29295532842087907,
+        "host_connectivity": 0.8115240403626819,
+        "host_cpu": 0.8948403392704313,
+        "host_type": 0.8491858406339453,
+        "msg_class": 0.0,
+        "msg_complexity": 0.24339701922157128,
+        "msg_hss": 0.15517688892171957,
+        "load_s1": 0.7361855788513632,
+        "load_s2": 0.5036502473072616,
+        "load_s3": 0.2786634869593818,
+        "load_s4": 0.16525223703141242,
+        "load_s5": 0.0932544675658743,
+        "net_avg_battery": 0.3382923852964482,
+        "net_weak_share": 0.4853060373844335,
+        "net_avg_utilization": 0.35540119862970204
+      },
+      "v2_feature": "net_avg_battery",
+      "n_late": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      },
+      "n_on_time": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      }
+    },
+    "Alert": {
+      "features": [
+        "host_battery",
+        "net_weak_share",
+        "load_s1"
+      ],
+      "omega": {
+        "host_battery": 0.4717471135978279,
+        "net_weak_share": 0.3610148526266776,
+        "load_s1": 0.16723803377549454
+      },
+      "filled": [],
+      "excluded": [
+        "msg_class"
+      ],
+      "dropped_over_top": [],
+      "counts": {
+        "host_battery": 2,
+        "host_storage": 0,
+        "host_connectivity": 0,
+        "host_cpu": 0,
+        "host_type": 0,
+        "msg_complexity": 0,
+        "msg_hss": 0,
+        "load_s1": 2,
+        "load_s2": 1,
+        "load_s3": 1,
+        "load_s4": 0,
+        "load_s5": 0,
+        "net_avg_battery": 0,
+        "net_weak_share": 3,
+        "net_avg_utilization": 0
+      },
+      "top_per_seed": {
+        "0": [
+          "host_battery",
+          "load_s1",
+          "net_weak_share"
+        ],
+        "1": [
+          "host_battery",
+          "net_weak_share",
+          "load_s3"
+        ],
+        "2": [
+          "net_weak_share",
+          "load_s2",
+          "load_s1"
+        ]
+      },
+      "mean_abs_delta": {
+        "host_battery": 0.19621684700051026,
+        "host_storage": 0.015234399372013449,
+        "host_connectivity": 0.002613597438878578,
+        "host_cpu": 0.010919823034750697,
+        "host_type": 0.008275985774927365,
+        "msg_class": 0.026676126109049004,
+        "msg_complexity": 0.01635448790365711,
+        "msg_hss": 0.022752376858469217,
+        "load_s1": 0.06956040374200918,
+        "load_s2": 0.039804645663153594,
+        "load_s3": 0.03645284610429251,
+        "load_s4": 0.021199327655514865,
+        "load_s5": 0.032148978462493184,
+        "net_avg_battery": 0.03234904210246567,
+        "net_weak_share": 0.15015925706998692,
+        "net_avg_utilization": 0.004556149554909261
+      },
+      "delta_per_seed": {
+        "0": {
+          "host_battery": 0.18229107722289023,
+          "host_storage": 0.007328932733971588,
+          "host_connectivity": 0.00034714409424590684,
+          "host_cpu": 0.010384252117791103,
+          "host_type": 0.008807222004674771,
+          "msg_class": 0.03215015125675267,
+          "msg_complexity": -0.014294815955134182,
+          "msg_hss": 0.01880274498191449,
+          "load_s1": -0.1359635125021874,
+          "load_s2": -0.04938649879946122,
+          "load_s3": -0.004131317620833602,
+          "load_s4": -0.022419271255466888,
+          "load_s5": -0.06191254604972825,
+          "net_avg_battery": 0.06570555645969678,
+          "net_weak_share": 0.10175841469382568,
+          "net_avg_utilization": 0.006071986339914626
+        },
+        "1": {
+          "host_battery": 0.3587909076097352,
+          "host_storage": 0.029131261241755205,
+          "host_connectivity": 0.005781131403735443,
+          "host_cpu": 0.016004126636901726,
+          "host_type": -0.0018306287205883454,
+          "msg_class": 0.030726775665534913,
+          "msg_complexity": 0.016149606990086475,
+          "msg_hss": -0.016948646424567195,
+          "load_s1": 0.020243415580584123,
+          "load_s2": -0.006414601001986361,
+          "load_s3": 0.0552692233066044,
+          "load_s4": -0.021224362674114414,
+          "load_s5": 0.007672227129348876,
+          "net_avg_battery": -0.02458294602445636,
+          "net_weak_share": 0.2627123536752456,
+          "net_avg_utilization": -0.00701932317237833
+        },
+        "2": {
+          "host_battery": 0.04756855616890543,
+          "host_storage": 0.009243004140313552,
+          "host_connectivity": 0.0017125168186543846,
+          "host_cpu": -0.006371090349559261,
+          "host_type": -0.01419010659951898,
+          "msg_class": 0.01715145140485943,
+          "msg_complexity": 0.018619040765750668,
+          "msg_hss": 0.03250573916892596,
+          "load_s1": -0.05247428314325604,
+          "load_s2": -0.0636128371880132,
+          "load_s3": -0.049957997385439525,
+          "load_s4": -0.01995434903696329,
+          "load_s5": -0.026862162208402436,
+          "net_avg_battery": -0.006758623823243867,
+          "net_weak_share": 0.08600700284088947,
+          "net_avg_utilization": 0.0005771391524348243
+        }
+      },
+      "xbar": {
+        "host_battery": 0.6012393069426062,
+        "host_storage": 0.2964552745833745,
+        "host_connectivity": 0.8106722053516547,
+        "host_cpu": 0.8967845391959378,
+        "host_type": 0.8527875917921489,
+        "msg_class": 0.5,
+        "msg_complexity": 0.3210390617754842,
+        "msg_hss": 0.49261278523766955,
+        "load_s1": 0.7246427801984462,
+        "load_s2": 0.5015024550073583,
+        "load_s3": 0.2841530876585818,
+        "load_s4": 0.162509526299332,
+        "load_s5": 0.09095837971309323,
+        "net_avg_battery": 0.3393290816781071,
+        "net_weak_share": 0.4815751243218033,
+        "net_avg_utilization": 0.35275324115766876
+      },
+      "v2_feature": "load_s3",
+      "n_late": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      },
+      "n_on_time": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      }
+    },
+    "Urgent": {
+      "features": [
+        "host_battery",
+        "net_weak_share",
+        "load_s1"
+      ],
+      "omega": {
+        "host_battery": 0.4560953341809152,
+        "net_weak_share": 0.36761852198827966,
+        "load_s1": 0.17628614383080513
+      },
+      "filled": [
+        "load_s1"
+      ],
+      "excluded": [
+        "msg_class"
+      ],
+      "dropped_over_top": [],
+      "counts": {
+        "host_battery": 2,
+        "host_storage": 1,
+        "host_connectivity": 0,
+        "host_cpu": 0,
+        "host_type": 0,
+        "msg_complexity": 1,
+        "msg_hss": 0,
+        "load_s1": 1,
+        "load_s2": 0,
+        "load_s3": 0,
+        "load_s4": 0,
+        "load_s5": 0,
+        "net_avg_battery": 1,
+        "net_weak_share": 3,
+        "net_avg_utilization": 0
+      },
+      "top_per_seed": {
+        "0": [
+          "net_weak_share",
+          "load_s1",
+          "host_storage"
+        ],
+        "1": [
+          "host_battery",
+          "net_weak_share",
+          "net_avg_battery"
+        ],
+        "2": [
+          "host_battery",
+          "msg_complexity",
+          "net_weak_share"
+        ]
+      },
+      "mean_abs_delta": {
+        "host_battery": 0.16302577247848757,
+        "host_storage": 0.0397419352034234,
+        "host_connectivity": 0.006084445612575142,
+        "host_cpu": 0.009224341969099317,
+        "host_type": 0.016000334266815342,
+        "msg_class": 0.06514977521682469,
+        "msg_complexity": 0.045695902892553285,
+        "msg_hss": 0.03548419336567082,
+        "load_s1": 0.06301135447237673,
+        "load_s2": 0.02600401151940533,
+        "load_s3": 0.028071414776817478,
+        "load_s4": 0.017215836419478218,
+        "load_s5": 0.016046725899753072,
+        "net_avg_battery": 0.02717889871065184,
+        "net_weak_share": 0.13140080380819408,
+        "net_avg_utilization": 0.0053060071879078895
+      },
+      "delta_per_seed": {
+        "0": {
+          "host_battery": -0.007835519879149655,
+          "host_storage": -0.025562144884005558,
+          "host_connectivity": 0.0013090945649043909,
+          "host_cpu": 0.0027740036644959727,
+          "host_type": 0.0025879714417848115,
+          "msg_class": -0.06524298599881856,
+          "msg_complexity": -0.009689739003922851,
+          "msg_hss": -0.005768749000971804,
+          "load_s1": -0.08860114703865579,
+          "load_s2": -0.0025798741114163026,
+          "load_s3": 0.004991991029423361,
+          "load_s4": -0.009421475538564067,
+          "load_s5": -0.004722831501517616,
+          "net_avg_battery": -0.0018228435066595036,
+          "net_weak_share": 0.10413570649705928,
+          "net_avg_utilization": 0.010623824304005706
+        },
+        "1": {
+          "host_battery": 0.3610095378533415,
+          "host_storage": 0.04927147327404218,
+          "host_connectivity": 0.00954496546398053,
+          "host_cpu": 0.023520824177718017,
+          "host_type": 0.016317185850495974,
+          "msg_class": 0.04635133286558535,
+          "msg_complexity": 0.025648949624990675,
+          "msg_hss": -0.049226405952363494,
+          "load_s1": -0.029420410525499388,
+          "load_s2": 0.004992527809825231,
+          "load_s3": 0.05097527707336831,
+          "load_s4": -0.023969833628243738,
+          "load_s5": -0.029422981941825903,
+          "net_avg_battery": -0.05710465257024336,
+          "net_weak_share": 0.20887235739985413,
+          "net_avg_utilization": -0.002612024666449347
+        },
+        "2": {
+          "host_battery": 0.12023225970297158,
+          "host_storage": -0.04439218745222248,
+          "host_connectivity": -0.007399276808840505,
+          "host_cpu": -0.0013781980650839631,
+          "host_type": -0.02909584550816524,
+          "msg_class": -0.08385500678607016,
+          "msg_complexity": 0.10174902004874632,
+          "msg_hss": 0.05145742514367716,
+          "load_s1": -0.07101250585297501,
+          "load_s2": -0.07043963263697446,
+          "load_s3": -0.028246976227660772,
+          "load_s4": 0.018256200091626845,
+          "load_s5": -0.013994364255915694,
+          "net_avg_battery": 0.022609200055052653,
+          "net_weak_share": 0.08119434752766885,
+          "net_avg_utilization": -0.002682172593268615
+        }
+      },
+      "xbar": {
+        "host_battery": 0.5949585394893604,
+        "host_storage": 0.30039234404389137,
+        "host_connectivity": 0.811566211528795,
+        "host_cpu": 0.8974920577985815,
+        "host_type": 0.8518138316492457,
+        "msg_class": 1.0,
+        "msg_complexity": 0.37837982417147287,
+        "msg_hss": 0.8104230082074858,
+        "load_s1": 0.7178091414265954,
+        "load_s2": 0.5007951249129867,
+        "load_s3": 0.2830715672222146,
+        "load_s4": 0.16248841735990202,
+        "load_s5": 0.09132679413419376,
+        "net_avg_battery": 0.3329040452959766,
+        "net_weak_share": 0.49880535302457424,
+        "net_avg_utilization": 0.3510982042260711
+      },
+      "v2_feature": "load_s1",
+      "n_late": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      },
+      "n_on_time": {
+        "0": 1000,
+        "1": 1000,
+        "2": 1000
+      }
+    }
+  }
+}
