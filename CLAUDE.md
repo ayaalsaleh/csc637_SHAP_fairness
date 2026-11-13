@@ -27,16 +27,16 @@ Bouchemal et al., "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare",
 **Definitions (use these words exactly):**
 - **Fairness:** each urgency class (Informative, Alert, Urgent; always capitalized) reaches its own on-time delivery target. It is NOT fairness over servers or devices.
 - **D_k:** share of class-k messages delivered within tau_max = 0.7 s.
-- **theta_k:** target for class k = the best class-k D_k among {NG-SAC-M, static penalty, priority rule}, per scenario. Fixed (frozen) before our method is trained.
+- **theta_k:** target for class k = the best class-k mean D_k among {NG-SAC-M (mean over its 3 seeds), priority rule}, per scenario (D11). The static penalty never sets targets. Frozen from the validation logs before our method is trained (`results/sev/theta.json`).
 - **q_k** = min(D_k / theta_k, 1). The **shortfall** of class k = 1 - q_k.
 - **CTFI** = Jain(q_I, q_A, q_U) x min_k q_k. It equals 1 only when every class meets its target.
 - **Priority inversions:** count of D_U < D_A and D_A < D_I (0-2).
 - **Correction:** retraining NG-SAC-M with ONE added reward term that penalizes late messages of classes below target. Its reward, Nash critic and migration stay unchanged.
 
 **Pipeline:**
-- **Step A:** train NG-SAC-M (pi_0), the static penalty and the priority rule. Compute theta_k, CTFI, inversions and guardrails. Save `results/theta.json`.
-- **Step B:** SHAP DeepExplainer on pi_0's actor (the column of the chosen action), with 256 background states stratified by class. For each class, compare up to 1,000 late vs 1,000 on-time messages: Delta_kf = mean phi(late) - mean phi(on-time). F*_k = top 3 features by |Delta| in at least 2 of 3 seeds. omega = normalized |Delta|, x-bar = mean value over on-time messages. Save `results/shap_selection.json` and plots.
-- **Step C:** F_SHAP = -beta (1 - q_k) * sum over f in F*_k of omega_kf |x_if - x-bar_kf|, for late messages only. During training, q_k = on-time share of the last 200 class-k messages. beta is chosen from {0.05, 0.1, 0.2, 0.5} on validation seeds 100-109: the highest CTFI with energy and latency within +10 % of NG-SAC-M. Retrain from scratch with 3 seeds.
+- **Step A:** train NG-SAC-M (pi_0), the static penalty and the priority rule. Compute theta_k (D11), CTFI, inversions and guardrails. Save `results/sev/theta.json` (validation, frozen) and `theta_eval.json` (reporting).
+- **Step B:** SHAP on pi_0's actor (GradientExplainer: DeepExplainer has no rule for our LayerNorm layers, Step 3a) (the column of the chosen action), with 256 background states stratified by class. For each class, compare up to 1,000 late vs 1,000 on-time messages: Delta_kf = mean phi(late) - mean phi(on-time). F*_k = top 3 features by |Delta| in at least 2 of 3 seeds. omega = normalized |Delta|, x-bar = mean value over on-time messages. Then kappa (D12). Save `results/sev/shap_selection.json`, `results/sev/shap/`, plots in `results/sev/figures/` (`experiments/shap_select.py`).
+- **Step C:** F_SHAP = -beta kappa (1 - q_k) * sum over f in F*_k of omega_kf |x_if - x-bar_kf|, for late messages only. During training, q_k = min(share / theta_k, 1), share = on-time share of the last 200 class-k messages (one window per scenario and class; `reward/shap_reward.py`, methods ours, v1, v2, v3). beta is chosen from {0.05, 0.1, 0.2, 0.5} on validation seeds 100-109: the highest CTFI with energy and latency within +10 % of NG-SAC-M. Retrain from scratch with 3 seeds.
 - **Ablations (same beta grid):** V1 = constant feature factor (adaptive penalty alone), V2 = one random feature, V3 = all 16 features equally weighted, V4 = ours.
 - **Static penalty:** -beta_s * w_k for every late message, with fixed w = (I 0.25, A 0.5, U 1.0). Same beta grid and rule.
 
@@ -56,11 +56,13 @@ env/                   HospitalEnv (Gymnasium): patients, devices, servers, rewa
 agents/rules.py        No Offloading, priority rule (training-free)
 agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py)
 fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
-experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, runner
+experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), runner
+reward/               static_penalty.py (D4), shap_reward.py (F_SHAP = ours, ablations v1-v3; D12)
 tests/                 pytest sanity checks
 results/               base setting: scenario_mix.json (shared), latency_calibration.json (frozen), *.csv summaries,
                        logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
-results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries)
+results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries),
+                       theta.json (frozen, D11), theta_eval.json, shap_selection.json, shap/, figures/, beta_<method>.json
 results/sev_both/      Step 2g sev setting (scope both), sensitivity check; results/scope_comparison.json = Step 2h rule
 docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
 ```
@@ -83,6 +85,8 @@ docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PR
 | D8 | Urgent/Alert shares matched; Normal-patient share raised only as needed |
 | D9 | A dead device loses only local tasks |
 | D10 | Complexity grows with severity, for offloaded processing only (Step 2h, `severity_scope: offload`): c = U(0.5, 1.5) x (1 + a x HSS) on servers, base U(0.5, 1.5) locally; a, l_loc, l_off fitted jointly so the NG-SAC-M proxy's Urgent on-time = 39.7 % ([9] Table 13): a = 0.911, l_loc = 1.355 s, l_off = 0.339 s. Scope chosen over "both" (Step 2g, a = 0.881) by the smaller MARE vs [9]'s 7 Normal numbers (4.8 % vs 12.7 %) |
+| D11 | Targets (Step 3a, Aya + Nakhoul, Nov 13): theta_k per scenario = max class-k mean D_k (mean over a method's seeds) over {NG-SAC-M (3 seeds), priority rule} only; the static penalty is a competitor and never sets targets. Frozen from the VALIDATION logs: `results/sev/theta.json` (provenance inside); `theta_eval.json` from eval logs for reporting only (`experiments.theta --freeze`) |
+| D12 | Equal penalty strength (Step 3a, Aya + Nakhoul, Nov 13): our term is scaled by kappa = mean static penalty (beta = 1, w_k) per late message / mean unscaled F_SHAP per late message, both over the same messages: pi_0's late messages (validation logs, 3 seeds) in (scenario, class) pairs where our term is active, q_k < 1 under the frozen theta (revised Nov 13; pairs with q_k = 1 left out), Step B selection, fixed once before training and saved in `shap_selection.json`. Same for V1-V3 (each its own kappa). Same beta grid and selection rule for static penalty and ours |
 
 ## 5. Rules
 

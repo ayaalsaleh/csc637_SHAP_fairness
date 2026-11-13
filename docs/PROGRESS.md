@@ -11,13 +11,13 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 2b | Test train/evaluate; 30-episode learning check; time per episode | Done (Nov 11) |
 | 2c | Static fairness penalty (reward add-on hook) | Done (Nov 11) |
 | 2e | Recalibrate l_off on an NG-SAC-M proxy (D2 revised); rerun baselines | Done (Nov 11; 30-episode check redone and evaluated) |
-| 2d | Full runs: NG-SAC-M + static penalty, 3 seeds (GPU) | NG-SAC-M seeds 0, 1 done on the laptop (Nov 12); seed 2 and static penalty pending |
+| 2d | Full runs: NG-SAC-M + static penalty, 3 seeds (GPU) | Sev NG-SAC-M seeds 0-2 done and evaluated (Nov 13; seed 2 on Nakhoul's machine); static-penalty beta screen running |
 | 2f | Snapshots, validation split, theta script, beta selection script | Code done (Nov 12); beta-screen runs pending (Aya) |
 | 2g | Severity-dependent complexity (D10), sev setting = main; joint calibration; sev baselines | Done (Nov 12); superseded by 2h (now sev_both) |
 | 2h | Severity scope (both / offload) chosen by MARE vs [9]; sev = offload; recalibration + baselines | Done (Nov 12); sev NG-SAC-M seeds 0-2 pending (Aya, overnight) |
-| 3a | Step A: theta_k, CTFI, inversions, device/patient guardrails | |
-| 3b | Step B: SHAP selection + plots | |
-| 3c | Step C: SHAP reward term, beta selection | |
+| 3a | Step A: theta_k (D11), D12, SHAP + add-on code | Code done; theta frozen (Nov 13, results/sev/theta.json); shap_select run pending (Aya) |
+| 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
+| 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); beta screen pending |
 | 3d | Full runs: ours + V1-V3 (GPU) | |
 | 4 | Evaluation, statistics, tables and figures | |
 | 5 | README and code folder for submission | |
@@ -34,6 +34,41 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 ```
 
 ---
+
+### 2026-11-13: Step 3a fix: D12 kappa over active (scenario, class) pairs; theta frozen
+- Why: Aya's change to D12. Pooling all late messages (Step 3a as first written) included pairs where NG-SAC-M sets the target (q_k = 1, our term 0), which inflated kappa (smoke run: about 71).
+- Changed: experiments/shap_select.py `compute_kappa`: both means (static w_k and unscaled term, beta = 1) now over the same late messages of pi_0 (validation, 3 seeds) in (scenario, class) pairs with q_k < 1 under the frozen theta; saves `n_late`, `n_late_all`, `active_pairs` per variant; stops if no pair is active. Same rule for V1-V3 (each its own kappa). Docstrings in shap_select.py and reward/shap_reward.py.
+- Changed: CLAUDE.md D12 row, README section 5 D12 and status; tests/test_step3a.py: kappa test (inactive Informative message left out of both means, active_pairs, stop when none active); end-to-end test uses targets 1.0 so pairs are active.
+- Commands: `python -m pytest -q`: 76 passed, 1 skipped (CUDA), 114 s. `python -m experiments.theta --config configs/sev.yaml --freeze` (seconds).
+- Results (results/sev/theta.json, validation seeds 100-109, frozen 2026-11-13, NG-SAC-M seeds 0-2 + priority rule; D11):
+  - Normal: I 0.838 (NG-SAC-M), A 0.925 (priority rule), U 0.793 (priority rule)
+  - FluOutbreak: I 0.832 (NG-SAC-M), A 0.769 (priority rule), U 0.617 (priority rule)
+  - COVIDWave: I 0.821 (NG-SAC-M), A 0.652 (NG-SAC-M), U 0.495 (priority rule)
+  - MassCasualty: I 0.806, A 0.616, U 0.473 (all NG-SAC-M)
+  - NG-SAC-M q_k under this theta (validation; I / A / U): Normal 1 / 0.714 / 0.651; Flu 1 / 0.857 / 0.806; COVID 1 / 1 / 0.984; Mass Casualty 1 / 1 / 1. So the kappa pairs are Normal A, U; Flu A, U; COVID U.
+  - results/sev/theta_eval.json (eval seeds 42-71, reporting only): Normal 0.841 / 0.916 / 0.786; Flu 0.833 / 0.762 / 0.599; COVID 0.819 / 0.647 / 0.481; Mass Casualty 0.823 / 0.613 / 0.470 (COVID Urgent from NG-SAC-M on eval, priority rule on validation).
+- Problems / questions for Aya:
+  - theta.json records git_commit 0b527e1 (HEAD), but the Step 3a code is not committed yet; committing before the shap_select run makes the commit ID in shap_selection.json meaningful.
+  - COVID Urgent is barely active (q_U 0.984), so it contributes few weighted messages to kappa; in Mass Casualty our term is inactive for pi_0.
+- Next: Aya runs (c) `python -m experiments.shap_select --config configs/sev.yaml` (~30 min), then the beta screen for ours (d) and select_beta (e) as in the previous entry.
+
+### 2026-11-13: Step 3a: D11 theta freeze, D12 kappa, Step B SHAP code, Step C add-ons (sev)
+- Decisions recorded: D11 (targets from NG-SAC-M 3-seed mean + priority rule only, frozen from validation logs) and D12 (kappa strength match) in CLAUDE.md and README section 5.
+- Changed: experiments/theta.py: a method's D_k = mean over its seeds of the seed means (was the pooled mean over seeds x runs; same value when every seed has the same runs, never a max); per-seed D_k saved; `--freeze` writes <results>/theta.json (validation) + theta_eval.json (eval, reporting) with provenance (frozen, D11, setting, date, git commit, methods, seeds, split); refuses an existing theta.json without --force, any method set other than {ngsac_m, priority_rule}, and NG-SAC-M seeds other than 0-2. `find_logs` takes a snapshot tag.
+- Changed: experiments/select_beta.py: NG-SAC-M reference = mean over its seeds (`--baseline ngsac_m`, default; `ngsac_m_seed0` still possible); `--theta` defaults to <results>/theta.json (notes if not frozen or not validation); output records baseline_seeds and theta_frozen.
+- New: experiments/shap_select.py (Step B, plan section 12): per NG-SAC-M seed, 256 class-stratified background states (equal per class) and up to 1,000 late + 1,000 on-time messages per class from the validation logs (4 scenarios pooled); SHAP of the chosen action's logit; Delta, F*_k (top 3 in >= 2 of 3 seeds; capped/filled by mean |Delta|, fills listed), omega, xbar (all 16 features, all on-time class-k messages, mean of seed means), V2's random feature (seed shap_reward.v2_seed, msg_class excluded), kappa for ours and V1-V3 (D12). Saves shap_selection.json, shap/phi_seed<s>.parquet, figures/shap_delta_bar.png, figures/shap_late_vs_ontime.png; `--plots-only` redraws.
+- New: reward/shap_reward.py: F = -beta kappa_v (1 - q_k) g_v(x), late messages only; q_k = min(share / theta_k, 1), share over the last 200 class-k messages, one window per (scenario, class) (ours: theta is per scenario); g: ours = sum omega |x - xbar| over F*_k, v1 = 1, v2 = one random feature, v3 = mean over all 16. Windows saved in meta.json (`addon_state`) and restored on --resume; `addon_info` (variant, kappa, window) in meta.json.
+- Changed: reward/__init__.py (ours, v1, v2, v3 registered), experiments/train.py (METHODS + addon state in checkpoints), configs/default.yaml, sev.yaml, sev_both.yaml (new `shap_reward` section: beta placeholder 0.1, window 200, v2_seed 0), requirements.txt (shap>=0.45, matplotlib>=3.8; installed shap 0.54.1, matplotlib 3.11.2 with Aya's OK).
+- New: tests/test_step3a.py (17 tests): theta = mean of seed means (not max, not pooled); freeze files, provenance, no overwrite, D11 method set, 3 seeds required; select_beta seed-mean reference and default theta; add-on zero when on time / q_k = 1, formula, window of 200, per-(scenario, class) windows, variants differ only in g, state round trip, registration, missing selection stops; tiny `ours` train + --max-hours/--resume = uninterrupted log + validation evaluation names; select_features rule (count, fill, omega); kappa formula; V2 draw; GradientExplainer additivity on a LayerNorm net; shap_select end to end.
+- Explainer check (real model, ngsac_m_seed0, Normal validation states; scratch scripts, not saved): DeepExplainer warns "unrecognized nn.Module: LayerNorm" and fails shap's additivity check (max error 0.18 vs logit range 1.45 on 20 messages). GradientExplainer, single chosen-action output, nsamples 200: mean |sum phi - (f(x) - E f)| = 0.0067 vs mean |f(x) - E f| = 0.133 (15 messages); 0.11 s per message. So GradientExplainer is the default.
+- Commands: `python -m pip install "shap>=0.45" matplotlib`; `python -m pytest -q`: 76 passed, 1 skipped (CUDA), 144 s. Smoke run into the scratchpad only (not results): `python -m experiments.theta --config configs/sev.yaml --methods ngsac_m priority_rule --split validation --out <scratch>/theta_val.json` and `python -m experiments.shap_select --config configs/sev.yaml --theta <scratch>/theta_val.json --per-group 20 --background 30 --out-dir <scratch>` (57 s; 20 messages per group, so its selection and kappa are not results).
+- Results: no frozen result yet. Found: sev NG-SAC-M seed 2 (machine "Ansel", 300 episodes, commit 735191e) is already evaluated on both splits (results/sev/logs/ngsac_m_seed2_*.parquet, 11:24-11:25), so command (a) is done. The validation theta from that scratch run (same rule as the freeze; for orientation only): Normal I 0.838 (NG-SAC-M), A 0.925 (priority), U 0.793 (priority); Flu 0.832 / 0.769 (priority) / 0.617 (priority); COVID 0.821 / 0.652 (NG-SAC-M) / 0.495 (priority); Mass Casualty 0.806 / 0.616 / 0.473 (all NG-SAC-M).
+- Problems / questions for Aya:
+  - D12 pools all late messages, including those of classes where NG-SAC-M sets the target (q_k = 1, so the SHAP term is 0: Informative everywhere, all classes in Mass Casualty). That makes kappa large (smoke run: about 71 for ours, 14 for V1), so per late Urgent/Alert message our term will be several times the static w_k, while the mean over all late messages is equal. This is what D12 says; a per-class match is the alternative if you want equal strength per class. Please confirm before the screen.
+  - msg_class is constant within a class, so if Step B selects it, its |x - xbar| term is always 0 (flagged in shap_selection.json as `selected_constant_in_class`). The smoke run did not select it.
+  - In Mass Casualty NG-SAC-M sets all three targets, so q_k = 1 there for pi_0. Our term can only act once training falls below NG-SAC-M's level in that scenario.
+  - The static-penalty b0.5 screen run was still running (4 episodes logged); the new code does not change static_penalty training or its meta.json.
+- Next: Aya runs (b) theta freeze, (c) shap_select (~30 min), then (d) the 4 beta-screen runs for ours, (e) select_beta for static_penalty and ours.
 
 ### 2026-11-12: Step 2h: severity scope (both / offload); sev now uses offload
 - Why: in sev (Step 2g) No Offloading's Urgent on-time was 11-16 % vs [9]'s 33.8 % (Table 13), close to [9]'s No Offloading MDR 31.9 %, which suggests [9]'s Urgent delay is server-side only. Asked by Aya (rule 1 lifted for env/ and the calibration code in this step). No training.

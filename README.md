@@ -5,7 +5,12 @@ We build our own simulation of the hospital network of NG-SAC-M [9]
 (Bouchemal et al., *Computer Networks* 287, 2026), implement NG-SAC-M in it,
 and compare it with baselines and our SHAP-guided fairness correction.
 
-**Status (Nov 12, 2026): Step 2h done (severity scope chosen; calibration + baselines redone).**
+**Status (Nov 13, 2026): Step 3a done except the SHAP run: theta frozen (D11,
+results/sev/theta.json), D12 kappa revised (active pairs only), SHAP selection script, F_SHAP +
+V1-V3 add-ons; tests pass. Sev NG-SAC-M seeds 0-2 trained and evaluated. Next: run shap_select,
+then the beta screen for ours (commands in docs/PROGRESS.md, Nov 13).**
+
+Step 2h (Nov 12): severity scope chosen; calibration + baselines redone.
 Main setting "sev" (configs/sev.yaml, outputs in results/sev/): message complexity grows with
 severity (D10) for **offloaded processing only** (`patients.severity_scope: offload`); local
 processing is class-blind, as [9]'s No Offloading row suggests. Chosen over scope "both" by a
@@ -254,7 +259,7 @@ env/
   hospital_env.py           the Gymnasium environment (16-feature state, actions 0..5, reward Eqs. 10-11)
 agents/rules.py             No Offloading, priority rule
 agents/ngsac_m.py           NG-SAC-M (+ networks.py, buffer.py)
-reward/                     reward add-ons: static_penalty.py (later F_SHAP, V1-V3)
+reward/                     reward add-ons: static_penalty.py (D4), shap_reward.py (F_SHAP = ours, V1-V3; D12)
 fairness/metrics.py         D_k, q_k, CTFI, inversions, MDR, server-load Jain
 experiments/
   calibrate_scenarios.py    step 2
@@ -262,6 +267,9 @@ experiments/
   calibrate_severity.py     sev settings: joint fit of a, l_loc, l_off (D10)
   compare_scope.py          Step 2h: severity_scope choice by MARE vs [9]'s 7 Normal numbers
   run_baselines.py          step 4
+  theta.py                  theta_k (D11); --freeze writes <results>/theta.json + theta_eval.json
+  select_beta.py            beta rule (validation; NG-SAC-M reference = mean over its seeds)
+  shap_select.py            Step B: SHAP selection (GradientExplainer), omega, xbar, kappa (D12), figures
   runner.py                 runs a policy for full shifts and collects logs
 tests/                      sanity checks (env, agent, reward add-ons)
 results/                    outputs
@@ -303,6 +311,24 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   msg_complexity feature is the offloaded c scaled by (c − 0.5) / (1.5(1 + a) − 0.5), the old
   scaling for a = 0. Main setting: sev (results/sev/); sev_both (Step 2g, results/sev_both/) and
   base (a = 0, results/) are sensitivity checks.
+- **D11 — targets** (Step 3a, agreed by Aya and Nakhoul, Nov 13). theta_k per scenario = the
+  largest class-k mean D_k (mean over a method's seeds, never a max over seeds) over
+  {NG-SAC-M (3 seeds), priority rule} only. The static penalty is a competitor, scored like our
+  method, and never sets targets. Frozen from the validation logs (`results/sev/theta.json`, with
+  provenance); `results/sev/theta_eval.json` (evaluation logs) is for reporting only.
+  `python -m experiments.theta --config configs/sev.yaml --freeze`.
+- **D12 — equal penalty strength** (Step 3a, agreed by Aya and Nakhoul, Nov 13). Our term is much
+  smaller per late message than the static −β·w_k, so it is scaled by a constant
+  κ = mean static penalty per late message / mean unscaled SHAP penalty per late message (both at
+  β = 1, Step B selection), both over the same messages: NG-SAC-M's late messages on the validation
+  seeds (3 seeds) in the (scenario, class) pairs where our term is active, q_k < 1 under the frozen
+  theta (revised Nov 13; pairs where NG-SAC-M sets the target, q_k = 1, are left out). κ is fixed once before training and saved in `results/sev/shap_selection.json`;
+  V1-V3 get their own κ by the same rule. Static penalty and ours then use the same β grid
+  {0.05, 0.1, 0.2, 0.5} and the same selection rule.
+- **SHAP explainer** (Step 3a, ours). shap's DeepExplainer has no rule for `nn.LayerNorm` (our actor,
+  [9] Sec. 5.2), and its values fail the additivity check. We use GradientExplainer (expected
+  gradients) on the logit of the action taken; its values sum to the logit change within about
+  5 % on average (nsamples 200).
 - **Undelivered messages' reward** (our choice): only the battery term remains, so a drop earns nothing.
 
 ## 6. Where to run

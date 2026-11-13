@@ -1,4 +1,4 @@
-"""Train NG-SAC-M (later also the static penalty and our method).
+"""Train NG-SAC-M, the static penalty, our method (ours) and the ablations v1-v3.
 
 Follows [9] Algorithm 1: each step the migration net decides, the actor picks
 an action, the reward is shaped with the Nash potential (Eq. 9), the
@@ -14,6 +14,8 @@ Run:
   python -m experiments.train --seed 0 --resume               # continue a stopped run
   python -m experiments.train --seed 0 --device cuda --resume --max-hours 11   # GPU (kaggle/README.md)
   python -m experiments.train --config configs/sev.yaml --seed 0     # sev setting (Step 2g, D10)
+  python -m experiments.train --config configs/sev.yaml --method ours --beta 0.1 --seed 0 --episodes 100
+                                                                     # Step C beta screen (needs shap_selection.json)
 Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
 results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
@@ -42,7 +44,10 @@ from reward import ADDONS, make_addon
 LOSS_KEYS = ("critic_loss", "actor_loss", "mig_loss", "q_mean", "entropy")   # keys of NGSACM.update()
 
 METHODS = {"ngsac_m": dict(use_migration=True),
-           "static_penalty": dict(use_migration=True)}
+           "static_penalty": dict(use_migration=True),
+           # Step C (plan section 12-13, D12): F_SHAP and ablations V1-V3, reward/shap_reward.py
+           "ours": dict(use_migration=True), "v1": dict(use_migration=True),
+           "v2": dict(use_migration=True), "v3": dict(use_migration=True)}
 
 
 def run_name(method, seed, beta=None):
@@ -98,7 +103,8 @@ def main(argv=None, cfg=None):
                     help="save model_ep<N>.pt (weights only) every N episodes; 0 = off (ours, Step 2f)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--beta", type=float, default=None,
-                    help="add-on weight (static_penalty: beta_s, default config static_penalty.beta)")
+                    help="add-on weight (static_penalty: beta_s, default config static_penalty.beta; "
+                         "ours/v1-v3: beta, default config shap_reward.beta)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
@@ -134,6 +140,8 @@ def main(argv=None, cfg=None):
         start_ep, total_steps = meta["episodes_done"], meta["total_steps"]
         if "train_rng" in meta:
             rng.bit_generator.state = meta["train_rng"]
+        if "addon_state" in meta and hasattr(addon, "load_state_dict"):
+            addon.load_state_dict(meta["addon_state"])     # Step C: q_k windows continue (ours)
         # drop log rows of episodes that ran after the last checkpoint; they are re-run now
         if log_path.exists():
             import pandas as pd
@@ -212,7 +220,10 @@ def main(argv=None, cfg=None):
             (out / "meta.json").write_text(json.dumps({
                 "method": args.method, "seed": args.seed, "beta": beta, "episodes_done": ep + 1,
                 "episodes_total": episodes, "total_steps": total_steps, **info,
-                "train_rng": rng.bit_generator.state}, indent=2))   # warm-up action RNG, for --resume
+                "train_rng": rng.bit_generator.state,       # warm-up action RNG, for --resume
+                # Step C (ours): the add-on's running q_k windows and kappa, for --resume / provenance
+                **({"addon_state": addon.state_dict()} if hasattr(addon, "state_dict") else {}),
+                **({"addon_info": addon.info()} if hasattr(addon, "info") else {})}, indent=2))
         if time_up and ep + 1 < episodes:
             print(f"Stopped after --max-hours {args.max_hours}: {ep + 1}/{episodes} episodes done. "
                   f"Continue with --resume (checkpoint {out / 'ckpt.pt'})")

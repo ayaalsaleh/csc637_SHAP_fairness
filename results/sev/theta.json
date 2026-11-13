@@ -1,0 +1,229 @@
+{
+  "split": "validation",
+  "split_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "methods": [
+    "ngsac_m",
+    "priority_rule"
+  ],
+  "training_seeds": {
+    "ngsac_m": [
+      0,
+      1,
+      2
+    ],
+    "priority_rule": [
+      0
+    ]
+  },
+  "theta": {
+    "Normal": {
+      "Informative": 0.8375783730475224,
+      "Alert": 0.9248882668265244,
+      "Urgent": 0.793288948208303
+    },
+    "FluOutbreak": {
+      "Informative": 0.8319823931183548,
+      "Alert": 0.7689922767875303,
+      "Urgent": 0.6173598890553912
+    },
+    "COVIDWave": {
+      "Informative": 0.8214281081179139,
+      "Alert": 0.6515853016736067,
+      "Urgent": 0.4950826507211608
+    },
+    "MassCasualty": {
+      "Informative": 0.8063745158967276,
+      "Alert": 0.6164531399538709,
+      "Urgent": 0.47331631041268096
+    }
+  },
+  "from_method": {
+    "Normal": {
+      "Informative": "ngsac_m",
+      "Alert": "priority_rule",
+      "Urgent": "priority_rule"
+    },
+    "FluOutbreak": {
+      "Informative": "ngsac_m",
+      "Alert": "priority_rule",
+      "Urgent": "priority_rule"
+    },
+    "COVIDWave": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "priority_rule"
+    },
+    "MassCasualty": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "ngsac_m"
+    }
+  },
+  "D_k": {
+    "ngsac_m": {
+      "Normal": {
+        "Informative": 0.8375783730475224,
+        "Alert": 0.6600291202803257,
+        "Urgent": 0.5166512536745802
+      },
+      "FluOutbreak": {
+        "Informative": 0.8319823931183548,
+        "Alert": 0.659371340147955,
+        "Urgent": 0.49784017843123296
+      },
+      "COVIDWave": {
+        "Informative": 0.8214281081179139,
+        "Alert": 0.6515853016736067,
+        "Urgent": 0.487302477568284
+      },
+      "MassCasualty": {
+        "Informative": 0.8063745158967276,
+        "Alert": 0.6164531399538709,
+        "Urgent": 0.47331631041268096
+      }
+    },
+    "priority_rule": {
+      "Normal": {
+        "Informative": 0.299877819347508,
+        "Alert": 0.9248882668265244,
+        "Urgent": 0.793288948208303
+      },
+      "FluOutbreak": {
+        "Informative": 0.3031431043003621,
+        "Alert": 0.7689922767875303,
+        "Urgent": 0.6173598890553912
+      },
+      "COVIDWave": {
+        "Informative": 0.30893986685966424,
+        "Alert": 0.6076280036489855,
+        "Urgent": 0.4950826507211608
+      },
+      "MassCasualty": {
+        "Informative": 0.3254163505113148,
+        "Alert": 0.5295937409069256,
+        "Urgent": 0.4062789194735791
+      }
+    }
+  },
+  "D_k_per_seed": {
+    "ngsac_m": {
+      "Normal": {
+        "0": {
+          "Informative": 0.8427865133623371,
+          "Alert": 0.6572331806556081,
+          "Urgent": 0.4951282097046715
+        },
+        "1": {
+          "Informative": 0.8281462004791915,
+          "Alert": 0.677991760458718,
+          "Urgent": 0.5317059456207529
+        },
+        "2": {
+          "Informative": 0.8418024053010384,
+          "Alert": 0.6448624197266508,
+          "Urgent": 0.5231196056983163
+        }
+      },
+      "FluOutbreak": {
+        "0": {
+          "Informative": 0.8355246903847415,
+          "Alert": 0.6582382441579685,
+          "Urgent": 0.4998191657719433
+        },
+        "1": {
+          "Informative": 0.8379572890132113,
+          "Alert": 0.6581331948220234,
+          "Urgent": 0.5091598827981726
+        },
+        "2": {
+          "Informative": 0.8224651999571118,
+          "Alert": 0.661742581463873,
+          "Urgent": 0.48454148672358277
+        }
+      },
+      "COVIDWave": {
+        "0": {
+          "Informative": 0.8211412350797247,
+          "Alert": 0.6529599585853147,
+          "Urgent": 0.4686675388398793
+        },
+        "1": {
+          "Informative": 0.8254057512955629,
+          "Alert": 0.6445291293554662,
+          "Urgent": 0.49227847941333536
+        },
+        "2": {
+          "Informative": 0.8177373379784543,
+          "Alert": 0.6572668170800393,
+          "Urgent": 0.5009614144516372
+        }
+      },
+      "MassCasualty": {
+        "0": {
+          "Informative": 0.810368017333164,
+          "Alert": 0.6263324223597895,
+          "Urgent": 0.46729521780263966
+        },
+        "1": {
+          "Informative": 0.8057047609621926,
+          "Alert": 0.6090768230729685,
+          "Urgent": 0.46408794397847464
+        },
+        "2": {
+          "Informative": 0.8030507693948266,
+          "Alert": 0.6139501744288547,
+          "Urgent": 0.4885657694569285
+        }
+      }
+    },
+    "priority_rule": {
+      "Normal": {
+        "0": {
+          "Informative": 0.299877819347508,
+          "Alert": 0.9248882668265244,
+          "Urgent": 0.793288948208303
+        }
+      },
+      "FluOutbreak": {
+        "0": {
+          "Informative": 0.3031431043003621,
+          "Alert": 0.7689922767875303,
+          "Urgent": 0.6173598890553912
+        }
+      },
+      "COVIDWave": {
+        "0": {
+          "Informative": 0.30893986685966424,
+          "Alert": 0.6076280036489855,
+          "Urgent": 0.4950826507211608
+        }
+      },
+      "MassCasualty": {
+        "0": {
+          "Informative": 0.3254163505113148,
+          "Alert": 0.5295937409069256,
+          "Urgent": 0.4062789194735791
+        }
+      }
+    }
+  },
+  "rule": "D11: theta_k = max over methods of the class-k mean D_k (D_k per run, mean over runs per seed, then mean over seeds), per scenario (plan section 13)",
+  "frozen": true,
+  "decision": "D11",
+  "setting": "sev",
+  "date": "2026-11-13",
+  "git_commit": "0b527e1",
+  "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
+  "use": "q_k, kappa and beta selection"
+}

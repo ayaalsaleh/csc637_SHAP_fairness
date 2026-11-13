@@ -137,3 +137,10 @@ static_penalty:             # static fairness penalty baseline, plan section 13.
   weights: {Informative: 0.25, Alert: 0.5, Urgent: 1.0}   # fixed class weights, plan section 13.2
   beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
   beta_grid: [0.05, 0.1, 0.2, 0.5]                         # plan section 3 / Step C (same grid as beta)
+
+shap_reward:                # F_SHAP and ablations V1-V3, plan section 12-13 (Step C), D12; reward/shap_reward.py
+  # F = -beta * kappa * (1 - q_k) * g(x) for late messages; kappa and the feature selection come
+  # from <results>/shap_selection.json (experiments/shap_select.py, Step B)
+  beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
+  window: 200               # q_k = on-time share of the last 200 class-k messages                   plan section 3
+  v2_seed: 0                # fixed seed of V2's random feature per class (drawn in Step B)        ours
