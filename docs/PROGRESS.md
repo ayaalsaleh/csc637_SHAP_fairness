@@ -11,13 +11,13 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 2b | Test train/evaluate; 30-episode learning check; time per episode | Done (Nov 11) |
 | 2c | Static fairness penalty (reward add-on hook) | Done (Nov 11) |
 | 2e | Recalibrate l_off on an NG-SAC-M proxy (D2 revised); rerun baselines | Done (Nov 11; 30-episode check redone and evaluated) |
-| 2d | Full runs: NG-SAC-M + static penalty, 3 seeds (GPU) | Sev NG-SAC-M seeds 0-2 done and evaluated (Nov 13; seed 2 on Nakhoul's machine); static-penalty beta screen running |
+| 2d | Full runs: NG-SAC-M + static penalty, 3 seeds (GPU) | Sev NG-SAC-M seeds 0-2 done and evaluated (Nov 13; seed 2 on Nakhoul's machine); static-penalty beta 0.2 seed 0 trained to 300 episodes (Nov 14, not evaluated); seeds 1, 2 pending |
 | 2f | Snapshots, validation split, theta script, beta selection script | Code done (Nov 12); beta-screen runs pending (Aya) |
 | 2g | Severity-dependent complexity (D10), sev setting = main; joint calibration; sev baselines | Done (Nov 12); superseded by 2h (now sev_both) |
 | 2h | Severity scope (both / offload) chosen by MARE vs [9]; sev = offload; recalibration + baselines | Done (Nov 12); sev NG-SAC-M seeds 0-2 pending (Aya, overnight) |
 | 3a | Step A: theta_k (D11), D12, SHAP + add-on code | Code done; theta frozen (Nov 13, results/sev/theta.json); shap_select run pending (Aya) |
 | 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
-| 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); beta screen pending |
+| 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
 | 3d | Full runs: ours + V1-V3 (GPU) | |
 | 4 | Evaluation, statistics, tables and figures | |
 | 5 | README and code folder for submission | |
@@ -32,6 +32,25 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-14: Step 2d/3c: static penalty beta 0.2 to 300 episodes; ours beta 0.2 and 0.5 screen runs (sev, seed 0, GPU)
+- Changed: no code. Installed the Step 3a packages missing from this machine's .venv (`python -m pip install -r requirements.txt`: shap 0.51.0, matplotlib 3.11.2 + deps; dry run showed no change to numpy/torch/pandas). Note: requirements comment says tested with shap 0.54.1.
+- Commands (machine Ansel, RTX 3050 Ti Laptop, one run at a time):
+  - Nov 13 (before the pull of 600959a/109887b): `python -m experiments.train --config configs/sev.yaml --method static_penalty --beta 0.05 --seed 0 --episodes 100 --device cuda` (39.6 min) and `--beta 0.1` (39.4 min); `--beta 0.2` (100 episodes, 38.6 min).
+  - `python -m experiments.train --config configs/sev.yaml --method static_penalty --beta 0.2 --seed 0 --episodes 300 --resume --device cuda` (episodes 100-299, 36.0 s/episode mean; resumed cleanly at 100, 300 log rows, no duplicates).
+  - `python -m experiments.train --config configs/sev.yaml --method ours --beta 0.2 --seed 0 --episodes 100 --device cuda` (37.3 min) and `--beta 0.5` (37.3 min). Both 100 episodes, no errors.
+  - `python -m pytest -q`: 74 passed, 1 skipped, 2 failed (No module named 'shap'); after the install tests/test_step3a.py 17 passed. No evaluations run.
+- Results (training logs only, exploration on, episodes 80-99 = 5 per scenario; NOT eval numbers), MDR / D_I / D_A / D_U / latency / energy:
+  - Normal: NG-SAC-M s0 0.727 / 0.767 / 0.622 / 0.441 / 0.591 / 1.338; SP b0.2 0.752 / 0.781 / 0.671 / 0.562 / 0.563 / 1.317; ours b0.2 0.741 / 0.767 / 0.680 / 0.539 / 0.572 / 1.346; ours b0.5 0.778 / 0.805 / 0.695 / 0.639 / 0.550 / 1.420.
+  - FluOutbreak: NG-SAC-M 0.679 / 0.760 / 0.623 / 0.445 / 0.622 / 1.325; SP b0.2 0.710 / 0.793 / 0.653 / 0.462 / 0.599 / 1.297; ours b0.2 0.705 / 0.800 / 0.635 / 0.440 / 0.600 / 1.307; ours b0.5 0.733 / 0.812 / 0.672 / 0.514 / 0.582 / 1.394.
+  - COVIDWave: NG-SAC-M 0.597 / 0.742 / 0.583 / 0.436 / 0.687 / 1.322; SP b0.2 0.621 / 0.756 / 0.604 / 0.484 / 0.661 / 1.337; ours b0.2 0.620 / 0.767 / 0.600 / 0.474 / 0.665 / 1.318; ours b0.5 0.638 / 0.757 / 0.634 / 0.491 / 0.644 / 1.374.
+  - MassCasualty: NG-SAC-M 0.517 / 0.714 / 0.557 / 0.416 / 0.744 / 1.378; SP b0.2 0.554 / 0.741 / 0.577 / 0.474 / 0.719 / 1.413; ours b0.2 0.560 / 0.780 / 0.586 / 0.469 / 0.709 / 1.402; ours b0.5 0.570 / 0.770 / 0.604 / 0.474 / 0.698 / 1.403.
+  - SP b0.2 episodes 280-299, D_U: Normal 0.468, Flu 0.489, COVID 0.485, Mass Casualty 0.468.
+  - D_U < D_A < D_I in every row above. Files: results/sev/runs/{static_penalty_b0.2_seed0, ours_b0.2_seed0, ours_b0.5_seed0}/train_log.csv.
+- Problems / questions for Aya:
+  - results/sev/runs/static_penalty_b0.2_seed0/eval_summary_val.csv belongs to the 100-episode model (beta selection); model.pt is now the 300-episode model (the 100-episode one is model_ep100.pt). Re-evaluate before using that folder's summaries.
+  - The Nov 13 entry for sev NG-SAC-M seed 2 (Nakhoul's machine) was an uncommitted local edit and is no longer in this file; it may be in GitHub Desktop stash@{0} (branch seed-2-80%).
+- Next: evaluate ours_b0.2_seed0 and ours_b0.5_seed0 on validation (`python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ours_b0.2_seed0 --split validation`, same for b0.5), then select_beta for ours; evaluate static_penalty_b0.2_seed0 (300 episodes) on eval + validation.
 
 ### 2026-11-13: Step 3b: exclude features constant within a class from F*_k
 - Changed: experiments/shap_select.py: select_features() drops CONSTANT_IN_CLASS (msg_class) before ranking (top per seed, counts, fill by mean |Delta|); records "excluded" per class and "excluded_constant_in_class" + "exclusion_rule" at top level; removed the now-empty "selected_constant_in_class"; module docstring updated. V2 already used the same pool (draw_v2).
