@@ -16,6 +16,8 @@ Run:
   python -m experiments.train --config configs/sev.yaml --seed 0     # sev setting (Step 2g, D10)
   python -m experiments.train --config configs/sev.yaml --method ours --beta 0.1 --seed 0 --episodes 100
                                                                      # Step C beta screen (needs shap_selection.json)
+  python -m experiments.train --config configs/sev.yaml --method ours_ctrl --beta 0.1 --seed 0 --episodes 100
+                                                                     # D13 variant (needs shap_selection_ctrl.json)
 Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
 results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
@@ -47,7 +49,9 @@ METHODS = {"ngsac_m": dict(use_migration=True),
            "static_penalty": dict(use_migration=True),
            # Step C (plan section 12-13, D12): F_SHAP and ablations V1-V3, reward/shap_reward.py
            "ours": dict(use_migration=True), "v1": dict(use_migration=True),
-           "v2": dict(use_migration=True), "v3": dict(use_migration=True)}
+           "v2": dict(use_migration=True), "v3": dict(use_migration=True),
+           # D13 (Nov 14): ours with F*_k from load_s1-load_s5 only (shap_selection_ctrl.json)
+           "ours_ctrl": dict(use_migration=True)}
 
 
 def run_name(method, seed, beta=None):

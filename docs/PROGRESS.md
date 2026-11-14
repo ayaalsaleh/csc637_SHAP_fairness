@@ -33,6 +33,21 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-14: Step 3c: D13 variant ours_ctrl (server-load features only); selection + kappa
+- Why: Aya's change after the Nov 14 validation screen. Features outside the agent's choice (battery, network) can't steer it, so F*_k is restricted to load_s1-load_s5 (D13).
+- Changed: reward/shap_reward.py: CTRL_FEATURES, CTRL_VARIANTS / ALL_VARIANTS, ours_ctrl uses the ours feature part, selection_path(cfg, variant) -> shap_selection_ctrl.json (test override selection_file_ctrl). VARIANTS (ours, v1-v3) unchanged.
+- Changed: reward/__init__.py: ours_ctrl add-on registered. experiments/train.py: METHODS["ours_ctrl"] (so evaluate accepts it); docstring command. experiments/select_beta.py: docstring command (--method already free).
+- Changed: experiments/shap_select.py: --candidates {all,ctrl}, --phi-dir; select_features(candidates=...); main_ctrl() reads the saved phi files (no SHAP), xbar and D12 kappa from the same validation logs, writes shap_selection_ctrl.json + figures/shap_{delta_bar,late_vs_ontime}_ctrl.png; load_theta()/pi0_D() helpers (same behaviour for the full run).
+- Changed: tests/test_d13_ctrl.py (6 tests); README.md D13 + code layout line; CLAUDE.md D13 row.
+- Commands: `python -m experiments.shap_select --config configs/sev.yaml --candidates ctrl` (17 s); `python -m pytest -q` -> 82 passed, 1 skipped (127 s).
+- Results (results/sev/shap_selection_ctrl.json; validation, NG-SAC-M seeds 0-2, same phi as shap_selection.json; Delta and xbar match it exactly):
+  - Informative F* = load_s1 0.717, load_s3 0.152, load_s4 0.131
+  - Alert F* = load_s1 0.477, load_s2 0.273, load_s3 0.250
+  - Urgent F* = load_s1 0.538, load_s3 0.240, load_s2 0.222 (load_s2 filled: in the top 3 of only 1 seed, as are load_s4 and load_s5; chosen by mean |Delta|)
+  - kappa ours_ctrl = 33.280 (mean static 0.7879 / mean unscaled 0.02367; 5,369 of 18,216 late messages; pairs Normal A, U; Flu A, U; COVID U). Compare ours 24.75 (shap_selection.json).
+- Problems / questions for Aya: Urgent's third feature is a fill (only load_s1 and load_s3 qualify in at least 2 seeds). Aya, Nov 14: keep 3 features with the fill rule, no change.
+- Next: beta screen for ours_ctrl (4 train runs, seed 0, 100 episodes, GPU), then evaluate --split validation and select_beta --method ours_ctrl.
+
 ### 2026-11-14: Step 2d/3c: static penalty beta 0.2 to 300 episodes; ours beta 0.2 and 0.5 screen runs (sev, seed 0, GPU)
 - Changed: no code. Installed the Step 3a packages missing from this machine's .venv (`python -m pip install -r requirements.txt`: shap 0.51.0, matplotlib 3.11.2 + deps; dry run showed no change to numpy/torch/pandas). Note: requirements comment says tested with shap 0.54.1.
 - Commands (machine Ansel, RTX 3050 Ti Laptop, one run at a time):

@@ -8,14 +8,15 @@ running on-time share per class for Step C). No add-on (None) = plain NG-SAC-M.
 
 Registered: static_penalty (plan section 13.2, D4); ours = F_SHAP and the ablations
 v1 (constant feature factor), v2 (one random feature), v3 (all 16 features equally
-weighted) (plan section 12-13, Step C, D12; reward/shap_reward.py). Add-ons with state
+weighted) (plan section 12-13, Step C, D12; reward/shap_reward.py); ours_ctrl = ours with F*_k
+from the server-load features only (D13). Add-ons with state
 have state_dict()/load_state_dict(), saved in meta.json with each checkpoint.
 """
-from reward.shap_reward import VARIANTS, factory
+from reward.shap_reward import ALL_VARIANTS, factory
 from reward.static_penalty import StaticPenalty
 
 # method name -> factory(cfg, beta) returning the add-on; methods not listed have none
-ADDONS = {"static_penalty": StaticPenalty.from_config, **{v: factory(v) for v in VARIANTS}}
+ADDONS = {"static_penalty": StaticPenalty.from_config, **{v: factory(v) for v in ALL_VARIANTS}}
 
 
 def make_addon(method, cfg, beta=None):

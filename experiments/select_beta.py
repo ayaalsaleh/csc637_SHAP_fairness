@@ -18,6 +18,7 @@ static_penalty, ours and V1-V3 (D12).
 Run:
   python -m experiments.select_beta --config configs/sev.yaml --method static_penalty
   python -m experiments.select_beta --config configs/sev.yaml --method ours
+  python -m experiments.select_beta --config configs/sev.yaml --method ours_ctrl   (D13)
 Saves <results>/beta_<method>.json (results/ or results/sev/) and prints a table.
 """
 import argparse

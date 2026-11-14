@@ -21,6 +21,12 @@ For a LATE message i of class k (not delivered within tau_max) in scenario s:
           So every variant has the static penalty's mean strength per late message where it
           acts on pi_0, and the same beta grid is used for all (D12).
 On-time messages get 0. x_if are the env's state features (rec["s_<feature>"]), in [0, 1].
+
+ours_ctrl (D13, revision after the Nov 14 validation screen; ours): the same term and feature part
+as ours, but F*_k is chosen only among the server-load features load_s1-load_s5 (CTRL_FEATURES),
+the part of the state the offloading action can change; features outside the agent's choice
+(battery, network) cannot steer it. Selection and its own kappa (D12 rule) are in
+shap_selection_ctrl.json (experiments.shap_select --candidates ctrl).
 """
 import json
 from collections import deque
@@ -31,14 +37,17 @@ import numpy as np
 from env import FEATURES
 from env.config import results_dir
 
-VARIANTS = ("ours", "v1", "v2", "v3")
+VARIANTS = ("ours", "v1", "v2", "v3")                 # computed together from shap_selection.json
+CTRL_VARIANTS = ("ours_ctrl",)                       # D13: from shap_selection_ctrl.json
+ALL_VARIANTS = VARIANTS + CTRL_VARIANTS
+CTRL_FEATURES = ["load_s1", "load_s2", "load_s3", "load_s4", "load_s5"]   # D13 candidate pool
 
 
 def feature_part(variant, sel, rec):
     """g_v for one class. sel = shap_selection.json["classes"][k]; rec maps "s_<feature>" to a
     value (a step record) or to an array (a log DataFrame), so Step B can use the same code."""
     xbar = sel["xbar"]
-    if variant == "ours":
+    if variant in ("ours", "ours_ctrl"):              # ours_ctrl: same formula, ctrl selection (D13)
         return sum(sel["omega"][f] * np.abs(rec["s_" + f] - xbar[f]) for f in sel["features"])
     if variant == "v1":
         return 1.0
@@ -47,19 +56,22 @@ def feature_part(variant, sel, rec):
         return np.abs(rec["s_" + f] - xbar[f])
     if variant == "v3":
         return sum(np.abs(rec["s_" + f] - xbar[f]) for f in FEATURES) / len(FEATURES)
-    raise ValueError(f"unknown variant {variant!r}; use one of {VARIANTS}")
+    raise ValueError(f"unknown variant {variant!r}; use one of {ALL_VARIANTS}")
 
 
-def selection_path(cfg):
-    """shap_selection.json of the config's setting, or shap_reward.selection_file (tests)."""
-    p = (cfg.get("shap_reward") or {}).get("selection_file")
-    return Path(p) if p else results_dir(cfg) / "shap_selection.json"
+def selection_path(cfg, variant="ours"):
+    """shap_selection.json of the config's setting (shap_selection_ctrl.json for ours_ctrl, D13),
+    or shap_reward.selection_file / selection_file_ctrl (tests)."""
+    ctrl = variant in CTRL_VARIANTS
+    p = (cfg.get("shap_reward") or {}).get("selection_file_ctrl" if ctrl else "selection_file")
+    name = "shap_selection_ctrl.json" if ctrl else "shap_selection.json"
+    return Path(p) if p else results_dir(cfg) / name
 
 
 class ShapReward:
     def __init__(self, beta, kappa, classes, theta, window=200, variant="ours"):
-        if variant not in VARIANTS:
-            raise ValueError(f"unknown variant {variant!r}; use one of {VARIANTS}")
+        if variant not in ALL_VARIANTS:
+            raise ValueError(f"unknown variant {variant!r}; use one of {ALL_VARIANTS}")
         self.beta, self.kappa, self.variant = float(beta), float(kappa), variant
         self.classes, self.theta, self.window = classes, theta, int(window)
         self.windows = {}                      # (scenario, class) -> deque of 0/1 on-time flags
@@ -68,9 +80,10 @@ class ShapReward:
     def from_config(cls, cfg, beta=None, variant="ours"):
         """beta from --beta, else config shap_reward.beta; selection and kappa from Step B."""
         c = cfg.get("shap_reward") or {}
-        path = selection_path(cfg)
+        path = selection_path(cfg, variant)
         if not path.exists():
-            raise SystemExit(f"no {path}; run experiments.shap_select first (Step B)")
+            extra = " --candidates ctrl" if variant in CTRL_VARIANTS else ""
+            raise SystemExit(f"no {path}; run experiments.shap_select{extra} first (Step B)")
         sel = json.loads(path.read_text())
         return cls(c.get("beta", 0.1) if beta is None else beta, sel["kappa"][variant],
                    sel["classes"], sel["theta"], c.get("window", 200), variant)

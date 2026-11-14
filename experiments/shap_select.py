@@ -41,10 +41,18 @@ Outputs (setting folder, e.g. results/sev/):
   figures/shap_delta_bar.png       |Delta_kf| per class (mean over seeds, range over seeds)
   figures/shap_late_vs_ontime.png  late vs on-time distributions of the selected features
 
+--candidates ctrl (D13, Nov 14; ours): F*_k restricted to the server-load features load_s1-load_s5
+(reward.shap_reward.CTRL_FEATURES, the part of the state the offloading action can change), same
+top-3 / min-2-seeds / omega / xbar rules and constant-in-class exclusion. No new SHAP run: Delta
+is computed from the saved shap/phi_seed<s>.parquet; xbar and kappa (D12 rule, variant
+ours_ctrl) from the same validation logs. Saves shap_selection_ctrl.json and
+figures/shap_*_ctrl.png; shap_selection.json and the phi files are not touched.
+
 Run (about 30-35 min on a laptop CPU for 3 seeds x 6,000 messages):
   python -m experiments.shap_select --config configs/sev.yaml
   python -m experiments.shap_select --config configs/sev.yaml --per-group 50 --out-dir <tmp>   (quick check)
   python -m experiments.shap_select --config configs/sev.yaml --plots-only   (redraw from shap/*.parquet)
+  python -m experiments.shap_select --config configs/sev.yaml --candidates ctrl   (D13, seconds)
 """
 import argparse
 import datetime
@@ -61,7 +69,7 @@ from agents.ngsac_m import NGSACM
 from env import FEATURES, load_config
 from env.config import CLASSES, results_dir
 from experiments.runner import SCENARIOS, log_name
-from reward.shap_reward import VARIANTS, feature_part
+from reward.shap_reward import CTRL_FEATURES, VARIANTS, feature_part
 
 S_COLS = ["s_" + f for f in FEATURES]
 CONSTANT_IN_CLASS = ["msg_class"]            # = class_id / 2, identical for every class-k message
@@ -152,14 +160,16 @@ def seed_deltas(phi_df):
 
 
 # ---------------------------------------------------------------- selection
-def select_features(deltas, top=3, min_seeds=2, exclude=CONSTANT_IN_CLASS):
+def select_features(deltas, top=3, min_seeds=2, exclude=CONSTANT_IN_CLASS, candidates=None):
     """deltas: {seed: {feature: Delta}} for one class. Returns the selection dict (plan section 12):
     features in the top `top` by |Delta| of at least `min_seeds` seeds; capped / filled to `top`
     by mean |Delta| over seeds; omega = mean |Delta| normalised over the selection.
     `exclude` (default msg_class) is removed before ranking: constant within a class, so
-    |x - xbar| = 0 and its term would always be 0 (ours). mean_abs_delta keeps all 16 features."""
+    |x - xbar| = 0 and its term would always be 0 (ours). mean_abs_delta keeps all 16 features.
+    `candidates` (default all 16) limits the pool, e.g. CTRL_FEATURES for --candidates ctrl (D13)."""
     seeds = sorted(deltas)
-    cand = [f for f in FEATURES if f not in exclude]
+    pool = FEATURES if candidates is None else [f for f in FEATURES if f in candidates]
+    cand = [f for f in pool if f not in exclude]
     absd = {s: {f: abs(deltas[s][f]) for f in FEATURES} for s in seeds}
     mean_abs = {f: float(np.nanmean([absd[s][f] for s in seeds])) for f in FEATURES}
     tops = {s: sorted(cand, key=lambda f: -np.nan_to_num(absd[s][f], nan=-1))[:top] for s in seeds}
@@ -172,7 +182,7 @@ def select_features(deltas, top=3, min_seeds=2, exclude=CONSTANT_IN_CLASS):
     total = sum(mean_abs[f] for f in chosen)
     omega = {f: (mean_abs[f] / total if total > 0 else 1.0 / len(chosen)) for f in chosen}
     return {"features": chosen, "omega": omega, "filled": filled,
-            "excluded": [f for f in FEATURES if f in exclude],
+            "excluded": [f for f in pool if f in exclude], "candidates": list(pool),
             "dropped_over_top": qualified[top:], "counts": counts,
             "top_per_seed": {str(s): tops[s] for s in seeds}, "mean_abs_delta": mean_abs,
             "delta_per_seed": {str(s): deltas[s] for s in seeds}}
@@ -280,6 +290,90 @@ def plot_distributions(phi_all, sel, xbar, path):
 
 
 # ---------------------------------------------------------------- main
+def load_theta(args, res_dir):
+    """The frozen D11 theta file (default <results>/theta.json)."""
+    theta_path = Path(args.theta) if args.theta else res_dir / "theta.json"
+    if not theta_path.exists():
+        raise SystemExit(f"no {theta_path}; freeze theta first (experiments.theta --freeze)")
+    tfile = json.loads(theta_path.read_text())
+    if not tfile.get("frozen"):
+        print(f"Note: {theta_path} is not a frozen D11 theta file")
+    return theta_path, tfile
+
+
+def pi0_D(tfile, policy, theta_path):
+    """pi_0's mean validation D_k per scenario, as stored in the theta file (D11)."""
+    if policy not in tfile.get("D_k", {}):
+        raise SystemExit(f"{theta_path} has no D_k for {policy}")
+    return tfile["D_k"][policy]
+
+
+def main_ctrl(args, cfg, res_dir, logdir, out_dir):
+    """--candidates ctrl (D13): F*_k from CTRL_FEATURES, reusing the saved phi files (no SHAP run).
+    Same selection rule, xbar and D12 kappa as the full selection; variant name ours_ctrl."""
+    theta_path, tfile = load_theta(args, res_dir)
+    theta = tfile["theta"]
+    phi_dir = Path(args.phi_dir) if args.phi_dir else res_dir / "shap"
+    deltas, dfs, phis = {k: {} for k in CLASSES}, [], []
+    for s in args.seeds:
+        p = phi_dir / f"phi_seed{s}.parquet"
+        if not p.exists():
+            raise SystemExit(f"missing {p}; run experiments.shap_select (full) first")
+        phi = pd.read_parquet(p)
+        phis.append(phi)
+        for k, v in seed_deltas(phi).items():
+            deltas[k][s] = v
+        dfs.append(policy_logs(logdir, f"{args.policy}_seed{s}"))
+    xbar = on_time_means(dfs)
+    classes = {}
+    for k in CLASSES:
+        sel = select_features({s: deltas[k][s]["delta"] for s in args.seeds}, args.top, args.min_seeds,
+                              candidates=CTRL_FEATURES)
+        sel.update(xbar=xbar[k], n_late={str(s): deltas[k][s]["n_late"] for s in args.seeds},
+                   n_on_time={str(s): deltas[k][s]["n_on_time"] for s in args.seeds})
+        classes[k] = sel
+    late = pd.concat(dfs, ignore_index=True)
+    late = late[late["late"]]
+    d_pi0 = pi0_D(tfile, args.policy, theta_path)
+    kap = compute_kappa(late, classes, theta, d_pi0, cfg["static_penalty"]["weights"],
+                        variants=("ours_ctrl",))
+
+    from experiments.train import git_commit
+    res = {"step": "B (D13: --candidates ctrl)",
+           "plan": "plan section 12; D11 (theta), D12 (kappa), D13 (ctrl candidates)",
+           "setting": cfg.get("setting", "base"), "date": datetime.date.today().isoformat(),
+           "git_commit": git_commit(), "policy": args.policy, "seeds": args.seeds, "split": "validation",
+           "candidates": "ctrl", "candidate_features": CTRL_FEATURES,
+           "candidates_rule": "D13 (Nov 14): F*_k only among the server-load features, the part of the "
+                              "state the offloading action can change",
+           "phi_source": [str(phi_dir / f"phi_seed{s}.parquet") for s in args.seeds],
+           "phi_note": "SHAP values reused from the full Step B run (no new SHAP run)",
+           "top": args.top, "min_seeds": args.min_seeds,
+           "excluded_constant_in_class": CONSTANT_IN_CLASS, "features": FEATURES,
+           "theta_file": str(theta_path), "theta": theta, "D_k_pi0": d_pi0,
+           "static_weights": cfg["static_penalty"]["weights"],
+           "kappa": {"ours_ctrl": kap["ours_ctrl"]["kappa"]}, "kappa_detail": kap,
+           "kappa_rule": "D12 (revised Nov 13), same as shap_selection.json, with the ctrl selection",
+           "classes": classes}
+    out_json = out_dir / "shap_selection_ctrl.json"
+    out_json.write_text(json.dumps(res, indent=2))
+    phi_all = pd.concat(phis, ignore_index=True)
+    plot_delta_bars(classes, out_dir / "figures" / "shap_delta_bar_ctrl.png")
+    plot_distributions(phi_all, classes, xbar, out_dir / "figures" / "shap_late_vs_ontime_ctrl.png")
+    for k in CLASSES:
+        c = classes[k]
+        w = ", ".join(f"{f} {c['omega'][f]:.3f}" for f in c["features"])
+        note = f"  (filled: {c['filled']})" if c["filled"] else ""
+        cnt = ", ".join(f"{f} {c['counts'][f]}" for f in c["candidates"])
+        print(f"{k:<12s} F* = {w}{note}   [seeds in top 3: {cnt}]")
+    d = kap["ours_ctrl"]
+    print(f"kappa ours_ctrl {d['kappa']:.3f}  (mean static {d['mean_static']:.4f} / mean unscaled "
+          f"{d['mean_unscaled']:.5f}; {d['n_late']} of {d['n_late_all']} late messages, "
+          f"pairs {d['active_pairs']})")
+    print(f"Saved {out_json}, {out_dir / 'figures'}/shap_*_ctrl.png")
+    return res
+
+
 def main(argv=None, cfg=None, logdir=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=None, help="e.g. configs/sev.yaml (main setting)")
@@ -297,6 +391,9 @@ def main(argv=None, cfg=None, logdir=None):
     ap.add_argument("--runs-dir", default=None, help="default: <results>/runs")
     ap.add_argument("--out-dir", default=None, help="default: <results> (json, shap/, figures/)")
     ap.add_argument("--plots-only", action="store_true", help="redraw figures from the saved json + parquet")
+    ap.add_argument("--candidates", default="all", choices=["all", "ctrl"],
+                    help="ctrl: F*_k from load_s1-load_s5 only, from the saved phi files (D13)")
+    ap.add_argument("--phi-dir", default=None, help="--candidates ctrl: saved phi files (default <results>/shap)")
     args = ap.parse_args(argv)
 
     cfg = cfg or load_config(args.config)
@@ -307,6 +404,8 @@ def main(argv=None, cfg=None, logdir=None):
     (out_dir / "shap").mkdir(parents=True, exist_ok=True)
     (out_dir / "figures").mkdir(parents=True, exist_ok=True)
     out_json = out_dir / "shap_selection.json"
+    if args.candidates == "ctrl":
+        return main_ctrl(args, cfg, res_dir, logdir, out_dir)
 
     if args.plots_only:
         res = json.loads(out_json.read_text())
@@ -317,12 +416,7 @@ def main(argv=None, cfg=None, logdir=None):
         print(f"Figures redrawn in {out_dir / 'figures'}")
         return res
 
-    theta_path = Path(args.theta) if args.theta else res_dir / "theta.json"
-    if not theta_path.exists():
-        raise SystemExit(f"no {theta_path}; freeze theta first (experiments.theta --freeze)")
-    tfile = json.loads(theta_path.read_text())
-    if not tfile.get("frozen"):
-        print(f"Note: {theta_path} is not a frozen D11 theta file")
+    theta_path, tfile = load_theta(args, res_dir)
     theta = tfile["theta"]
 
     deltas, dfs, phis, timing = {k: {} for k in CLASSES}, [], [], {}
@@ -364,9 +458,7 @@ def main(argv=None, cfg=None, logdir=None):
     # D12: kappa over all late messages of pi_0 (validation, all seeds and scenarios)
     late = pd.concat(dfs, ignore_index=True)
     late = late[late["late"]]
-    d_pi0 = tfile["D_k"][args.policy] if args.policy in tfile.get("D_k", {}) else None
-    if d_pi0 is None:
-        raise SystemExit(f"{theta_path} has no D_k for {args.policy}")
+    d_pi0 = pi0_D(tfile, args.policy, theta_path)
     kap = compute_kappa(late, classes, theta, d_pi0, cfg["static_penalty"]["weights"])
 
     from experiments.train import git_commit

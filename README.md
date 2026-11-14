@@ -270,6 +270,7 @@ experiments/
   theta.py                  theta_k (D11); --freeze writes <results>/theta.json + theta_eval.json
   select_beta.py            beta rule (validation; NG-SAC-M reference = mean over its seeds)
   shap_select.py            Step B: SHAP selection (GradientExplainer), omega, xbar, kappa (D12), figures
+                            (--candidates ctrl: load_s1-s5 only, shap_selection_ctrl.json, D13)
   runner.py                 runs a policy for full shifts and collects logs
 tests/                      sanity checks (env, agent, reward add-ons)
 results/                    outputs
@@ -327,6 +328,16 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   {0.05, 0.1, 0.2, 0.5} and the same selection rule.
   Features constant within a class (msg_class) are excluded from F*_k and from V2's draw before
   ranking, since |x − x̄| = 0 (Nov 13).
+- **D13 — controllable features variant `ours_ctrl`** (Aya, Nov 14, a change made after the Nov 14
+  validation screen). The same term as ours (same formula, window, θ, D12 rule for κ), but F*_k is
+  chosen only from the server-load features load_s1–load_s5. These are the part of the state the
+  offloading action can change; features outside the agent's choice (battery, network) can't
+  steer it. Same top-3 / at-least-2-of-3-seeds / ω / x̄ rules and the same constant-in-class
+  exclusion. It reuses the saved SHAP values (`results/sev/shap/phi_seed<s>.parquet`), so there is
+  no new SHAP run. It is saved in `results/sev/shap_selection_ctrl.json` with its own κ;
+  `shap_selection.json` and `ours` are unchanged. Command:
+  `python -m experiments.shap_select --config configs/sev.yaml --candidates ctrl`. Runs go in
+  `runs/ours_ctrl_b<β>_seed<s>`, and β uses the same grid and rule (`select_beta --method ours_ctrl`).
 - **SHAP explainer** (Step 3a, ours). shap's DeepExplainer has no rule for `nn.LayerNorm` (our actor,
   [9] Sec. 5.2), and its values fail the additivity check. We use GradientExplainer (expected
   gradients) on the logit of the action taken; its values sum to the logit change within about
