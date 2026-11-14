@@ -17,7 +17,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 2h | Severity scope (both / offload) chosen by MARE vs [9]; sev = offload; recalibration + baselines | Done (Nov 12); sev NG-SAC-M seeds 0-2 pending (Aya, overnight) |
 | 3a | Step A: theta_k (D11), D12, SHAP + add-on code | Code done; theta frozen (Nov 13, results/sev/theta.json); shap_select run pending (Aya) |
 | 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
-| 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
+| 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending; ours_ctrl (D13) beta 0.05-0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
 | 3d | Full runs: ours + V1-V3 (GPU) | |
 | 4 | Evaluation, statistics, tables and figures | |
 | 5 | README and code folder for submission | |
@@ -32,6 +32,17 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-14: Step 3c: ours_ctrl beta screen, 4 training runs (sev, seed 0, 100 episodes, GPU)
+- Changed: no code, no packages (pip dry run against requirements.txt: nothing to install). New run folders results/sev/runs/ours_ctrl_b{0.05,0.1,0.2,0.5}_seed0/ (model.pt, ckpt.pt, model_ep50/100.pt, train_log.csv, meta.json).
+- Commands (machine Ansel, RTX 3050 Ti Laptop, one at a time): `python -m experiments.train --config configs/sev.yaml --method ours_ctrl --beta <b> --seed 0 --episodes 100 --device cuda` for b = 0.05 (42.6 min), 0.1 (41.1 min), 0.2 (39.6 min), 0.5 (39.4 min). All 100 episodes, no errors, no duplicate rows. Add-on check before: kappa 33.280, window 200 for every beta (matches shap_selection_ctrl.json). No evaluations run.
+- Results (training logs only, exploration on, episodes 80-99 = 5 per scenario; NOT eval numbers), D_U for ctrl b0.05 / 0.1 / 0.2 / 0.5 (NG-SAC-M s0; ours b0.5):
+  - Normal 0.448 / 0.554 / 0.576 / 0.612 (0.441; 0.639); FluOutbreak 0.446 / 0.412 / 0.475 / 0.479 (0.445; 0.514); COVIDWave 0.456 / 0.450 / 0.495 / 0.525 (0.436; 0.491); MassCasualty 0.422 / 0.427 / 0.459 / 0.507 (0.416; 0.474).
+  - MDR rises with beta (ctrl b0.5: Normal 0.784, Flu 0.734, COVID 0.653, Mass Casualty 0.591 vs NG-SAC-M 0.727 / 0.679 / 0.597 / 0.517); latency falls (b0.5 0.542-0.676 s vs 0.591-0.744 s).
+  - Energy ctrl b0.5: 1.376 / 1.332 / 1.327 / 1.424 vs NG-SAC-M 1.338 / 1.325 / 1.322 / 1.378 (max +3.3 %); b0.05-b0.2 at or below NG-SAC-M except Normal b0.2 (+0.3 %).
+  - D_U < D_A < D_I in every row. Files: results/sev/runs/ours_ctrl_b*_seed0/train_log.csv.
+- Problems / questions for Aya: none from the runs. Training-log numbers are noisy (5 episodes per scenario); beta must come from select_beta on validation.
+- Next: `python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ours_ctrl_b<b>_seed0 --split validation` for the 4 betas, then `python -m experiments.select_beta --config configs/sev.yaml --method ours_ctrl`.
 
 ### 2026-11-14: Step 3c: D13 variant ours_ctrl (server-load features only); selection + kappa
 - Why: Aya's change after the Nov 14 validation screen. Features outside the agent's choice (battery, network) can't steer it, so F*_k is restricted to load_s1-load_s5 (D13).
