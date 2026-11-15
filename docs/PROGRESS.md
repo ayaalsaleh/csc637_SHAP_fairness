@@ -18,7 +18,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 3a | Step A: theta_k (D11), D12, SHAP + add-on code | Code done; theta frozen (Nov 13, results/sev/theta.json); shap_select run pending (Aya) |
 | 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
 | 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending; ours_ctrl (D13) beta 0.05-0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
-| 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0 and V1 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
+| 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0, V1, V2, V3 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
 | 4 | Evaluation, statistics, tables and figures | |
 | 5 | README and code folder for submission | |
 
@@ -32,6 +32,21 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-15: Step 3d: V2 and V3 beta 0.5 seed 0 to 300 episodes (sev, GPU)
+- Changed: no code, no packages. New results/sev/runs/v2_b0.5_seed0/ and results/sev/runs/v3_b0.5_seed0/ (300 episodes each, snapshots model_ep50..300.pt, model.pt, ckpt.pt, meta.json).
+- Commands (machine Ansel, RTX 3050 Ti Laptop): `python -m experiments.train --config configs/sev.yaml --method v2 --beta 0.5 --seed 0 --episodes 300 --device cuda` and the same with `--method v3`, run side by side. Both: 300 rows, no duplicates, meta episodes_done 300, 3.90 h each, 46.9 s/episode mean. No evaluations run.
+- Parallel vs sequential test: v2 alone 26-30 s/episode; with v3 added 46-55 s/episode each (~1.8x, < 2x), so parallel was chosen (~25 s/episode combined vs ~28 s). Midway the GPU reached 88 C and clocked down (episodes ~70 s for ~1 h), then recovered to ~42 s.
+- Results (training logs only, exploration on, episodes 260-299 = 10 per scenario; NOT eval numbers), D_U / MDR / latency / energy:
+  - Normal: NG-SAC-M s0 0.464 / 0.712 / 0.589 / 1.292; V1 0.538 / 0.770 / 0.560 / 1.377; V2 0.581 / 0.782 / 0.549 / 1.346; V3 0.554 / 0.765 / 0.559 / 1.345.
+  - FluOutbreak: 0.431 / 0.673 / 0.624 / 1.249; V1 0.504 / 0.729 / 0.587 / 1.378; V2 0.533 / 0.735 / 0.582 / 1.376; V3 0.505 / 0.722 / 0.587 / 1.334.
+  - COVIDWave: 0.457 / 0.604 / 0.675 / 1.276; V1 0.499 / 0.655 / 0.636 / 1.401; V2 0.519 / 0.655 / 0.626 / 1.383; V3 0.502 / 0.652 / 0.638 / 1.349.
+  - MassCasualty: 0.427 / 0.529 / 0.731 / 1.290; V1 0.496 / 0.578 / 0.688 / 1.432; V2 0.489 / 0.585 / 0.677 / 1.404; V3 0.486 / 0.577 / 0.689 / 1.401.
+  - Files: results/sev/runs/{v2_b0.5_seed0, v3_b0.5_seed0}/train_log.csv.
+- Problems / questions for Aya:
+  - Energy vs NG-SAC-M (same window): V2 +4.1 %, +10.2 %, +8.4 %, +8.9 % (Normal, Flu, COVID, Mass Casualty); V3 +4.1 %, +6.8 %, +5.7 %, +8.6 %; V1 (earlier run) +6.5 %, +10.4 %, +9.8 %, +11.1 %. Several cells sit at or just above the +10 % guardrail; needs eval numbers.
+  - All ablations raise D_U in the training window by similar amounts; no ordering can be claimed from 10 training episodes per scenario with exploration on.
+- Next: evaluate v2_b0.5_seed0 and v3_b0.5_seed0 (eval + `--split validation`), then the remaining seeds / ablations as Aya plans.
 
 ### 2026-11-15: Step 3d: ours_ctrl beta 0.5 seed 0 to 300 episodes; V1 beta 0.5 seed 0 (300 episodes) (sev, GPU)
 - Changed: no code, no packages. Backup copy results/sev/runs/ours_ctrl_b0.5_seed0_screen100/ (the 100-episode screen run, identical copy by `diff -rq`, made before --resume overwrote model.pt). results/sev/runs/ours_ctrl_b0.5_seed0/ now 300 episodes (snapshots model_ep50..300.pt). New results/sev/runs/v1_b0.5_seed0/ (300 episodes).
