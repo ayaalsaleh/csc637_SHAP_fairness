@@ -18,7 +18,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 3a | Step A: theta_k (D11), D12, SHAP + add-on code | Code done; theta frozen (Nov 13, results/sev/theta.json); shap_select run pending (Aya) |
 | 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
 | 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending; ours_ctrl (D13) beta 0.05-0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
-| 3d | Full runs: ours + V1-V3 (GPU) | |
+| 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0 and V1 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
 | 4 | Evaluation, statistics, tables and figures | |
 | 5 | README and code folder for submission | |
 
@@ -32,6 +32,22 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-15: Step 3d: ours_ctrl beta 0.5 seed 0 to 300 episodes; V1 beta 0.5 seed 0 (300 episodes) (sev, GPU)
+- Changed: no code, no packages. Backup copy results/sev/runs/ours_ctrl_b0.5_seed0_screen100/ (the 100-episode screen run, identical copy by `diff -rq`, made before --resume overwrote model.pt). results/sev/runs/ours_ctrl_b0.5_seed0/ now 300 episodes (snapshots model_ep50..300.pt). New results/sev/runs/v1_b0.5_seed0/ (300 episodes).
+- Commands (machine Ansel, RTX 3050 Ti Laptop; the two runs side by side on the GPU): `Copy-Item -Recurse results/sev/runs/ours_ctrl_b0.5_seed0 results/sev/runs/ours_ctrl_b0.5_seed0_screen100` (done with `cp -r`); `python -m experiments.train --config configs/sev.yaml --method ours_ctrl --beta 0.5 --seed 0 --episodes 300 --resume --device cuda` (printed "Resuming ... at episode 100"; episodes 100-299, 50.8 s/episode mean, finished 00:35); `python -m experiments.train --config configs/sev.yaml --method v1 --beta 0.5 --seed 0 --episodes 300 --device cuda` (2.87 h, finished 00:39). Both: 300 rows, no duplicates, meta episodes_done 300. No evaluations run.
+- Side-by-side check (ours, to choose parallel vs sequential): with both running, ours_ctrl 56-70 s/episode and v1 41-54 s/episode, i.e. about 1.6-1.7x each run's solo time (< 2x, so parallel was faster: est. ~1 h saved). GPU 77 %, each python ~1 core, total CPU 33 %; dwm.exe at ~94 % of a core during the check (screen activity) also competed.
+- Results (training logs only, exploration on, episodes 260-299 = 10 per scenario; NOT eval numbers), D_U / MDR / latency / energy:
+  - Normal: NG-SAC-M s0 0.464 / 0.712 / 0.589 / 1.292; SP b0.2 0.495 / 0.753 / 0.567 / 1.302; ours_ctrl b0.5 0.537 / 0.785 / 0.546 / 1.356; V1 b0.5 0.538 / 0.770 / 0.560 / 1.377.
+  - FluOutbreak: NG-SAC-M 0.431 / 0.673 / 0.624 / 1.249; SP 0.483 / 0.695 / 0.608 / 1.312; ours_ctrl 0.541 / 0.730 / 0.583 / 1.361; V1 0.504 / 0.729 / 0.587 / 1.378.
+  - COVIDWave: NG-SAC-M 0.457 / 0.604 / 0.675 / 1.276; SP 0.482 / 0.616 / 0.658 / 1.318; ours_ctrl 0.506 / 0.663 / 0.625 / 1.365; V1 0.499 / 0.655 / 0.636 / 1.401.
+  - MassCasualty: NG-SAC-M 0.427 / 0.529 / 0.731 / 1.290; SP 0.467 / 0.551 / 0.712 / 1.328; ours_ctrl 0.503 / 0.598 / 0.676 / 1.391; V1 0.496 / 0.578 / 0.688 / 1.432.
+  - D_U < D_A < D_I in every row. Files: results/sev/runs/{ours_ctrl_b0.5_seed0, v1_b0.5_seed0}/train_log.csv.
+- Problems / questions for Aya:
+  - Energy vs NG-SAC-M (same training-log window): ours_ctrl +5.0 % (Normal), +9.0 % (Flu), +7.0 % (COVID), +7.8 % (Mass Casualty); V1 +6.6 %, +10.3 %, +9.8 %, +11.0 %. Close to the +10 % guardrail; needs the eval numbers before any conclusion.
+  - No results/sev/beta_ours_ctrl.json in the repo: beta 0.5 for ours_ctrl was taken from Aya's instruction, select_beta for ours_ctrl was not run here.
+  - ours_ctrl_b0.5_seed0/ no longer holds the 100-episode screen model; use ours_ctrl_b0.5_seed0_screen100/ for the beta screen.
+- Next: evaluate ours_ctrl_b0.5_seed0 and v1_b0.5_seed0 (eval + `--split validation`); then the remaining seeds / ablations (V2, V3) as Aya plans.
 
 ### 2026-11-14: Step 3c: ours_ctrl beta screen, 4 training runs (sev, seed 0, 100 episodes, GPU)
 - Changed: no code, no packages (pip dry run against requirements.txt: nothing to install). New run folders results/sev/runs/ours_ctrl_b{0.05,0.1,0.2,0.5}_seed0/ (model.pt, ckpt.pt, model_ep50/100.pt, train_log.csv, meta.json).
