@@ -1,0 +1,100 @@
+{
+  "split": "validation",
+  "split_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "methods": [
+    "ngsac_m"
+  ],
+  "training_seeds": {
+    "ngsac_m": [
+      0,
+      1,
+      2
+    ]
+  },
+  "theta": {
+    "Normal": {
+      "Informative": 0.7956,
+      "Alert": 0.7956,
+      "Urgent": 0.7956
+    },
+    "FluOutbreak": {
+      "Informative": 0.7393333333333333,
+      "Alert": 0.7393333333333333,
+      "Urgent": 0.7393333333333333
+    },
+    "COVIDWave": {
+      "Informative": 0.6669333333333333,
+      "Alert": 0.6669333333333333,
+      "Urgent": 0.6669333333333333
+    },
+    "MassCasualty": {
+      "Informative": 0.5837333333333333,
+      "Alert": 0.5837333333333333,
+      "Urgent": 0.5837333333333333
+    }
+  },
+  "MDR_per_seed": {
+    "Normal": {
+      "0": 0.798,
+      "1": 0.792,
+      "2": 0.7968000000000001
+    },
+    "FluOutbreak": {
+      "0": 0.741,
+      "1": 0.7447999999999999,
+      "2": 0.7322
+    },
+    "COVIDWave": {
+      "0": 0.6628,
+      "1": 0.6666,
+      "2": 0.6714
+    },
+    "MassCasualty": {
+      "0": 0.5862,
+      "1": 0.577,
+      "2": 0.5880000000000001
+    }
+  },
+  "from_method": {
+    "Normal": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "ngsac_m"
+    },
+    "FluOutbreak": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "ngsac_m"
+    },
+    "COVIDWave": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "ngsac_m"
+    },
+    "MassCasualty": {
+      "Informative": "ngsac_m",
+      "Alert": "ngsac_m",
+      "Urgent": "ngsac_m"
+    }
+  },
+  "parity": true,
+  "decision": "D14",
+  "rule": "D14: theta_k = NG-SAC-M overall MDR per scenario (per run, mean over runs per seed, then mean over seeds 0-2), validation split, the same for all three classes; sensitivity analysis only, the frozen theta.json stays primary",
+  "frozen": false,
+  "setting": "sev",
+  "date": "2026-11-16",
+  "git_commit": "a37b1a6",
+  "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
+  "use": "sensitivity analysis only (experiments.analyze); frozen theta.json stays primary"
+}
