@@ -27,26 +27,30 @@ class NGSACM:
     name = "ngsac_m"
     mode = "host"
 
-    def __init__(self, cfg, seed=0, device="cpu", use_migration=True):
+    def __init__(self, cfg, seed=0, device="cpu", use_migration=True, n_state=16):
+        """n_state = observation size: 16 env features ([9] Sec. 4.4) for every method except
+        ours_act_q (D18: 19 = 16 + q_I, q_A, q_U); actor, critics, migration net and buffer use it."""
         a = cfg["ngsac"]
+        self.n_state = int(n_state)
         self.cfg = a
         self.device = torch.device(device)
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
         ha, hc, hm = a["actor_hidden"], a["critic_hidden"], a["mig_hidden"]   # D6
-        self.actor = Actor(16, 6, ha).to(self.device)
-        self.q1, self.q2 = Critic(16, 6, hc).to(self.device), Critic(16, 6, hc).to(self.device)
-        self.q1_t, self.q2_t = Critic(16, 6, hc).to(self.device), Critic(16, 6, hc).to(self.device)
+        n = self.n_state
+        self.actor = Actor(n, 6, ha).to(self.device)
+        self.q1, self.q2 = Critic(n, 6, hc).to(self.device), Critic(n, 6, hc).to(self.device)
+        self.q1_t, self.q2_t = Critic(n, 6, hc).to(self.device), Critic(n, 6, hc).to(self.device)
         self.q1_t.load_state_dict(self.q1.state_dict())
         self.q2_t.load_state_dict(self.q2.state_dict())
-        self.mig = MigrationNet(16, hm).to(self.device)
+        self.mig = MigrationNet(n, hm).to(self.device)
         self.use_migration = use_migration
         lr = a["lr"]
         # foreach=True: same Adam math, batched over parameters (ours: faster; Adam was ~20 % of update time)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=lr, foreach=True)
         self.opt_critic = torch.optim.Adam(list(self.q1.parameters()) + list(self.q2.parameters()), lr=lr, foreach=True)
         self.opt_mig = torch.optim.Adam(self.mig.parameters(), lr=lr, foreach=True)
-        self.buffer = ReplayBuffer(a["buffer"])
+        self.buffer = ReplayBuffer(a["buffer"], n)
         self.greedy = False          # True at evaluation time
         self.updates = 0
 

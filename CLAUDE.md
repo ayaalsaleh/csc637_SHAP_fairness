@@ -53,16 +53,17 @@ configs/default.yaml   every setting, with its source ([9] or "plan"); base sett
 configs/sev.yaml       main setting: same + severity_a, severity_scope offload (D10, Step 2h); outputs in results/sev/
 configs/sev_both.yaml  the Step 2g sev setting (severity_scope both), kept as a check; outputs in results/sev_both/
 env/                   HospitalEnv (Gymnasium): patients, devices, servers, reward ([9] Eqs. 2-6, 10-11, 14)
-agents/rules.py        No Offloading, priority rule (training-free)
-agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py)
+agents/rules.py        No Offloading, priority rule (training-free); EarliestFinish (diagnostic, bounds.py)
+agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py); agents/q_obs.py = D18 shortfall inputs
 fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
-experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), runner
+experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), analyze (Step 4; --split test2), bounds (diagnostic), runner
 reward/               static_penalty.py (D4), shap_reward.py (F_SHAP = ours, ablations v1-v3; D12), act_reward.py (D15, D16)
 tests/                 pytest sanity checks
 results/               base setting: scenario_mix.json (shared), latency_calibration.json (frozen), *.csv summaries,
                        logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
 results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries),
-                       theta.json (frozen, D11), theta_eval.json, shap_selection.json, shap/, figures/, beta_<method>.json
+                       theta.json (frozen, D11), theta_eval.json, theta_parity.json (D14), theta_noinv.json (D17),
+                       shap_selection.json, shap/, figures/, beta_<method>.json, analysis(_test2)/, bounds/ (diagnostic)
 results/sev_both/      Step 2g sev setting (scope both), sensitivity check; results/scope_comparison.json = Step 2h rule
 docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
 ```
@@ -91,6 +92,8 @@ docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PR
 | D14 | Parity targets (Aya, Nov 16): parity targets added as a sensitivity analysis; frozen targets remain primary. theta_k^parity = NG-SAC-M overall MDR per scenario (validation split, mean of the 3 seed means), the same for all three classes; `results/sev/theta_parity.json` (`experiments.theta --parity`). `experiments.analyze` reports q_k, CTFI, CTFI tests and criteria under both sets (`theta` = frozen / parity); kappa, beta and the primary results use only the frozen D11 theta |
 | D15 | Action-aware correction ours_act (Aya, Nov 16; revision after the Step 4 results; final comparison on the test2 split; g revised Nov 16 before training): r_extra = -beta kappa w_k (1 - q_k)(1 + gamma_k g) for late messages; w_k = D4 weights; q_k vs the parity targets (theta_parity.json), window 200 per scenario and class; g = max(0, (load_j - xbar_jk) / sd_jk) for a message sent to server j (any of 5), xbar_jk, sd_jk over pi_0's on-time class-k validation messages sent to server j; local: g = 0; gamma_k = sum mean abs(Delta) over load_s1-s5 / max over all 16 features (shap_selection.json). Ablations v1_act (factor 1) and v2_act (gamma_k abs(z) of one random non-server feature, seed 0); each its own kappa (D12 rule, active = below parity). 3-sigma outlier cap: g = min(3, max(0, z)) (ours_act, ours_act_lag), min(3, abs(z)) (v2_act). v2_act draw kept (fixed seed); note: v2_act's Urgent feature (msg_complexity) is linked to lateness but not actionable. `experiments.act_select` -> `results/sev/shap_selection_act.json`. New eval split test2 = seeds 200-229 |
 | D16 | ours_act_lag (Aya, Nov 16; revision after the Step 4 results; final comparison on the test2 split): ours_act with beta_s per scenario, after each episode beta_s <- clip(beta_s + eta (theta_U - D_U_window) - eta max(0, E_ep / E_ref - 1.10), 0, 2); theta_U parity, E_ref = NG-SAC-M validation mean energy per scenario, start 0.2, `--eta`; beta_s logged in train_log.csv; runs `ours_act_lag_eta<eta>_seed<s>`. Note: revision selects on parity targets; frozen targets still reported (select_beta default for the 4 revision methods; static penalty with --theta theta_parity.json -> beta_static_penalty_parity.json) |
+| D17 | No-inversion targets (Aya, Nov 16): primary CTFI for the test2 comparison. theta_k^noinv = NG-SAC-M's Informative D_I per scenario (validation, 3-seed mean), the same for all three classes ("no class served worse than the benchmark's best-served class"); `experiments.theta --noinv` -> `results/sev/theta_noinv.json` (never overwrites theta.json or theta_parity.json); `experiments.analyze --split test2 --methods ...` reports CTFI under noinv (primary), frozen and parity (sensitivity) |
+| D18 | ours_act_q (Aya, Nov 16): agent observes class shortfall; reason: lets it prioritise Urgent only when it is behind. ours_act + 3 observation inputs q_I, q_A, q_U (q_k vs the parity targets, window 200, reward's rule); actor, critics, migration net 16 -> 19 inputs for this method only (all others stay 16); same kappa as ours_act, which is its ablation. Observation window starts empty each shift in training and evaluation (confirmed by Aya, Nov 16; reward window unchanged); `agents/q_obs.py` |
 
 ## 5. Rules
 

@@ -9,3 +9,6 @@ results/logs/
 # training checkpoints hold the replay buffer (up to ~30 MB); keep model.pt, train_log.csv,
 # eval_summary.csv and meta.json
 results/runs/*/ckpt.pt
+
+*.parquet
+ckpt.pt

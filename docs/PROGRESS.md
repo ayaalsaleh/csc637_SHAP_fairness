@@ -20,7 +20,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending; ours_ctrl (D13) beta 0.05-0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
 | 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0, V1, V2, V3 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
 | 4 | Evaluation, statistics, tables and figures | Analysis script done (Nov 16, experiments/analyze.py); run blocked: v2_b0.5_seed2 missing |
-| 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); 100-episode validation screen (seeds 0, 1) pending (Aya) |
+| 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split; D17 noinv targets, D18 ours_act_q, diagnostic bounds | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); D17 theta_noinv.json made, D18 + bounds code done (Nov 16); 100-episode validation screens (seeds 0, 1) and bounds run pending (Aya) |
 | 5 | README and code folder for submission | |
 
 ## Entry template
@@ -33,6 +33,25 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-16: Step 4r (follow-up 3): D17 no-inversion targets, D18 ours_act_q (19 inputs), diagnostic bounds
+- No training. env/, fairness/, theta.json, theta_parity.json, calibration files and seeds unchanged.
+- D17 (Aya, Nov 16): theta_k^noinv = NG-SAC-M's validation Informative D_I per scenario (3-seed mean), the same for all classes; primary CTFI for the test2 comparison (frozen, parity = sensitivity there).
+- D18 (Aya, Nov 16): ours_act_q = ours_act + 3 observation inputs q_I, q_A, q_U (vs parity targets, window 200); 19 inputs for this method only; same kappa as ours_act (its ablation). Reason: "agent observes class shortfall; lets it prioritise Urgent only when it is behind".
+- Changed: experiments/theta.py (--noinv, compute_noinv; writes theta_noinv.json only, no overwrite without --force).
+- Changed: experiments/analyze.py (third target set noinv when theta_noinv.json exists; --split test2 + --methods (rules 1 seed, others seeds 0-2; family a = every method vs NG-SAC-M; outputs analysis_test2/); column primary in summary/criteria: frozen for eval, noinv for test2; figures take the method list and primary set; eval behaviour unchanged).
+- Changed: agents/ngsac_m.py (n_state argument, default 16: actor, critics (+1 Phi), migration net, buffer); agents/q_obs.py (new: ShortfallTracker, QObsPolicy); experiments/train.py (METHODS ours_act_q with n_state 19; tracker reset each episode, obs/obs2/obs_mig augmented; meta.json n_state); experiments/evaluate.py (QObsPolicy for ours_act_q); experiments/runner.py (optional policy hooks start_shift/observe; other policies unchanged); reward/act_reward.py (ours_act_q variant = ours_act term and kappa); experiments/select_beta.py (ours_act_q in REVISION_METHODS: parity by default).
+- Changed: agents/rules.py (EarliestFinish, DIAGNOSTIC dict; not in BASELINES, so run_baselines is unchanged); agents/__init__.py; experiments/bounds.py (new, diagnostic upper bounds; see its docstring).
+- Changed: tests/test_d17_d18.py (new, 11 tests: noinv value and file safety; analyze test2 with noinv primary; NG-SAC-M and every other method 16 inputs, ours_act_q 19 (critics 20); tracker q = reward q, per-shift reset; ours_act_q reward = ours_act; evaluation q uses only earlier messages; ours_act_q train + test2 evaluation; shift model replays the env exactly; MILP >= reference and earliest finish, <= quick bound, budget respected; EarliestFinish rule); README.md section 4-5, CLAUDE.md (D17, D18 rows, layout).
+- Commands: `python -m experiments.theta --config configs/sev.yaml --noinv` (seconds); `python -m pytest -q` -> 122 passed, 1 skipped (90 s).
+- Results (results/sev/theta_noinv.json): Normal 0.838, FluOutbreak 0.832, COVIDWave 0.821, MassCasualty 0.806 (all three classes).
+- Bounds, model check only (scratchpad, NOT in results/: NG-SAC-M seed 0 on test2 seed 200, 1 shift per scenario): the shift model replays the logged latency, on_time and energy with 0 mismatches in 4 of 4 shifts. Unconstrained MILP: optimal (gap_U 0) in 5-60 s per shift. Energy-constrained MILP (<= 1.10 x reference energy) did not close in 60 s: gap_U 0.000 (Normal), 0.100 (Flu), 0.124 (MassCasualty), 0.257 (COVID, where the best solution was the Urgent-first greedy, not the MILP). Not results; the real run needs the test2 reference logs.
+- Problems / questions for Aya:
+  - D18 window scope (CONFIRMED by Aya, Nov 16: keep it): the observation window starts empty at each shift in training and in evaluation (evaluation runs independent shifts, so this is all the agent can know there). The reward's q_k window is unchanged (runs across training episodes, as in ours_act). Using the reward's cross-episode window as the observation in training would differ from evaluation (Urgent has well under 200 messages per shift, so the window would never fill in evaluation). Inputs are q_k (attainment, 1 = at target); the shortfall 1 - q_k is the same information.
+  - Bounds hold the reference run's message stream and host trajectory fixed (in the env, actions change storage, hence migrations and the random stream); exact for that fixed shift, approximate for the env.
+  - The energy-constrained MILP will often hit the 60 s limit; gap_U and the solution source (milp / ref / efr / ufirst) are reported per shift. U_ub of the constrained run = min(its dual bound, the unconstrained bound).
+  - MILP time: about 2 min per shift (two solves) -> 30 shifts x 4 scenarios = about 4 h; 10 shifts per scenario = about 80 min.
+- Next: Aya runs the ours_act_q validation screen (100 episodes, seeds 0, 1, beta 0.2 / 0.5 / 1.0, GPU), the test2 reference evaluation and the bounds (commands in this session's message).
 
 ### 2026-11-16: Step 4r (follow-up 2): D15 3-sigma outlier cap; v2_act draw kept
 - Aya's decisions: (1) 3-sigma outlier cap, g = min(3, max(0, z)) for ours_act and ours_act_lag, min(3, |z|) for v2_act; (2) v2_act's draw kept as is (fixed seed; redrawing would be selection), absolute z kept; D15 note: "v2_act's Urgent feature (msg_complexity) is linked to lateness but not actionable".

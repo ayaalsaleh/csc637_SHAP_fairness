@@ -34,13 +34,19 @@ def summary_name(stem, split="eval", tag=None):
 
 
 def run_shift(env, policy, seed, scenario):
+    """One shift. Optional policy hooks (D18, ours_act_q; agents/q_obs.QObsPolicy): start_shift(scenario)
+    before the first message, observe(rec) after each step. Policies without them run as before."""
     obs, _ = env.reset(seed=seed, options={"scenario": scenario})
+    if hasattr(policy, "start_shift"):
+        policy.start_shift(scenario)
     rows, done = [], False
     while not done:
         if env.mode == "host" and hasattr(policy, "migrate"):
             obs = env.pre_step(policy.migrate(obs))
         a = policy.act(obs, env)
         obs, _, done, _, rec = env.step(a)
+        if hasattr(policy, "observe"):
+            policy.observe(rec)
         rows.append(rec)
     return rows
 

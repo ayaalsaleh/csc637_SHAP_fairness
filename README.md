@@ -257,8 +257,9 @@ env/
   devices.py                batteries, storage, connectivity, migration utility (Eq. 4, Eq. 14)
   servers.py                10-step load window, latency, energy, Nash potential (Eqs. 5-6)
   hospital_env.py           the Gymnasium environment (16-feature state, actions 0..5, reward Eqs. 10-11)
-agents/rules.py             No Offloading, priority rule
-agents/ngsac_m.py           NG-SAC-M (+ networks.py, buffer.py)
+agents/rules.py             No Offloading, priority rule (+ EarliestFinish, diagnostic only)
+agents/ngsac_m.py           NG-SAC-M (+ networks.py, buffer.py); n_state 16 (19 for ours_act_q, D18)
+agents/q_obs.py             D18: shortfall observation q_I, q_A, q_U (tracker + evaluation wrapper)
 reward/                     reward add-ons: static_penalty.py (D4), shap_reward.py (F_SHAP = ours, V1-V3; D12)
 fairness/metrics.py         D_k, q_k, CTFI, inversions, MDR, server-load Jain
 experiments/
@@ -267,7 +268,10 @@ experiments/
   calibrate_severity.py     sev settings: joint fit of a, l_loc, l_off (D10)
   compare_scope.py          Step 2h: severity_scope choice by MARE vs [9]'s 7 Normal numbers
   run_baselines.py          step 4
-  theta.py                  theta_k (D11); --freeze writes <results>/theta.json + theta_eval.json
+  theta.py                  theta_k (D11); --freeze writes <results>/theta.json + theta_eval.json;
+                            --parity (D14) theta_parity.json; --noinv (D17) theta_noinv.json
+  analyze.py                Step 4 tables, tests, figures; --split test2 --methods ... (D17 primary)
+  bounds.py                 diagnostic upper bounds on test2 (MILP, empty-server share, earliest finish)
   select_beta.py            beta rule (validation; NG-SAC-M reference = mean over its seeds)
   shap_select.py            Step B: SHAP selection (GradientExplainer), omega, xbar, kappa (D12), figures
                             (--candidates ctrl: load_s1-s5 only, shap_selection_ctrl.json, D13)
@@ -370,6 +374,29 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   on parity targets; frozen targets still reported (`select_beta` defaults to `theta_parity.json`
   for ours_act, ours_act_lag, v1_act, v2_act; `--theta results/sev/theta_parity.json` for the static
   penalty writes `beta_static_penalty_parity.json`; the frozen-target CTFI is printed and saved too).
+- **D17 — no-inversion targets, primary CTFI for the test2 comparison** (Aya, Nov 16). θ_k^noinv =
+  NG-SAC-M's Informative on-time rate D_I per scenario (validation, per run, mean over runs per seed,
+  mean over seeds 0-2), the same for all three classes ("no class served worse than the benchmark's
+  best-served class"). `python -m experiments.theta --config configs/sev.yaml --noinv` →
+  `results/sev/theta_noinv.json` (never overwrites theta.json or theta_parity.json). Values: Normal
+  0.838, FluOutbreak 0.832, COVIDWave 0.821, MassCasualty 0.806. `experiments.analyze --split test2
+  --methods ...` reports CTFI under noinv (primary) and frozen, parity (sensitivity); column
+  `primary` in summary.csv / criteria.csv; outputs in `results/sev/analysis_test2/`.
+- **D18 — `ours_act_q`, the agent observes the class shortfall** (Aya, Nov 16; reason: lets it
+  prioritise Urgent only when it is behind). `ours_act` plus 3 observation inputs q_I, q_A, q_U
+  (q_k = min(share_k / θ_k^parity, 1), window 200, the reward's rule), so actor, critics and
+  migration net have 19 inputs (critics 20 with Φ) for this method only; NG-SAC-M and every other
+  method keep 16. Same reward term and κ as `ours_act`, which is its ablation. The observation
+  window starts empty at every shift, in training and evaluation alike (the agent sees in training
+  what it can know at deployment); the reward's window is unchanged (runs across episodes, as in
+  ours_act). Evaluation logs of ours_act_q also store obs_q_I/A/U (the q the agent saw).
+  Code: `agents/q_obs.py`; runs `runs/ours_act_q_b<β>_seed<s>`.
+- **Diagnostic bounds** (ours, Nov 16; diagnostic only, never used for a choice): `experiments/bounds.py`
+  fixes the message stream and host trajectory of a reference test2 run (default NG-SAC-M seed 0)
+  and reports (a) the MILP optimum of on-time Urgent (HiGHS, 60 s per shift; unconstrained and with
+  energy ≤ 1.10 × the reference shift's energy; gap reported), (b) the share on time on an empty
+  server or locally, (c) the earliest-finish rule (on the fixed shift and in the real env,
+  `agents.rules.EarliestFinish`, not a baseline). Outputs in `results/sev/bounds/`.
 - **test2 split** (D15/D16): `evaluate --split test2` uses fresh evaluation seeds 200-229 (logs
   `*_test2.parquet`, `eval_summary_test2.csv`) for the final comparison; the eval split (42-71) is unchanged.
 - **SHAP explainer** (Step 3a, ours). shap's DeepExplainer has no rule for `nn.LayerNorm` (our actor,

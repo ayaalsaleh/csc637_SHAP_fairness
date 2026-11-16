@@ -50,7 +50,7 @@ from fairness.metrics import CLASSES, ctfi, summarize
 
 KEYS = ("D_I", "D_A", "D_U", "energy", "latency")
 # D16 note (Nov 16): the revision selects on the parity targets; frozen targets still reported
-REVISION_METHODS = ("ours_act", "ours_act_lag", "v1_act", "v2_act")
+REVISION_METHODS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q")   # + D18
 
 
 def theta_choice(method, theta_arg, res_dir):

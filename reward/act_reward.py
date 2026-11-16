@@ -45,6 +45,9 @@ theta_U = parity target of Urgent in s, D_U_window = on-time share of the last 2
 messages of s (the q_k window), E_ep = mean energy per message of the episode, E_ref = NG-SAC-M
 mean energy per message in s (validation, mean of the 3 seed means; shap_selection_act.json).
 beta_s starts at 0.2 (--beta). It uses the ours_act kappa (same term).
+
+ours_act_q (D18, Aya, Nov 16): exactly the ours_act term and kappa; only the agent's observation
+differs (16 + q_I, q_A, q_U; agents/q_obs.py).
 """
 import json
 from collections import deque
@@ -56,7 +59,9 @@ from env import FEATURES
 from env.config import CLASSES, results_dir
 from reward.shap_reward import CTRL_FEATURES, ShapReward
 
-ACT_VARIANTS = ("ours_act", "ours_act_lag", "v1_act", "v2_act")
+# D18 ours_act_q: the ours_act term and kappa; the agent also observes q_I, q_A, q_U (agents/q_obs.py)
+ACT_VARIANTS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q")
+SAME_AS_OURS_ACT = ("ours_act_lag", "ours_act_q")       # same S_v and kappa as ours_act (D16, D18)
 KAPPA_VARIANTS = ("ours_act", "v1_act", "v2_act")        # ours_act_lag reuses the ours_act kappa
 CONSTANT_IN_CLASS = ["msg_class"]
 Z_CAP = 3.0             # D15 (Aya, Nov 16): 3-sigma outlier cap on g (ours_act) and |z| (v2_act)
@@ -65,8 +70,8 @@ V2_ACT_POOL = [f for f in FEATURES if f not in CTRL_FEATURES and f not in CONSTA
 
 
 def kappa_variant(variant):
-    """The variant whose kappa a method uses (ours_act_lag -> ours_act, D16)."""
-    return "ours_act" if variant == "ours_act_lag" else variant
+    """The variant whose kappa a method uses (ours_act_lag -> ours_act, D16; ours_act_q -> ours_act, D18)."""
+    return "ours_act" if variant in SAME_AS_OURS_ACT else variant
 
 
 def draw_v2_act(seed):
@@ -91,7 +96,7 @@ def act_part(variant, sel, rec):
     """S_v for one class (module doc). sel = shap_selection_act.json["classes"][k] (gamma,
     server_stats, v2_act_feature, v2_act_stats); rec maps "action" and "s_<feature>" to scalars
     (a step record) or arrays (a log DataFrame), so experiments.act_select uses the same code."""
-    if variant in ("ours_act", "ours_act_lag"):
+    if variant in ("ours_act",) + SAME_AS_OURS_ACT:
         a = np.asarray(rec["action"])
         g = np.zeros(a.shape)
         for f in CTRL_FEATURES:                              # all 5 servers

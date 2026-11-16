@@ -34,6 +34,16 @@ rules are training-free and logged as seed 0. Test split = evaluation seeds 42-7
    `python -m experiments.theta --config configs/sev.yaml --parity`). Metrics that do not depend on
    theta appear in both summary rows with equal values and are tested once (theta=frozen rows).
    Holm groups include the theta set, so the parity tests never change the primary p-values.
+7. D17 (Aya, Nov 16): a third target set, theta=noinv (results/sev/theta_noinv.json, NG-SAC-M's
+   validation Informative D_I per scenario, the same for all classes; made by
+   `python -m experiments.theta --config configs/sev.yaml --noinv`). It is the PRIMARY CTFI for the
+   test2 comparison (--split test2); frozen and parity are sensitivity sets there. On the eval split
+   the frozen set stays primary and noinv is added when the file exists. Column "primary" in
+   summary.csv and criteria.csv marks the primary set of the split.
+   --split test2 (D15-D18 final comparison, seeds 200-229): --methods gives the log prefixes
+   (e.g. ngsac_m static_penalty_b0.2 ours_act_q_b0.5); rules (no_offloading, priority_rule,
+   earliest_finish) are 1-seed, the others need seeds 0-2 with 300-episode run folders; one test
+   family (every method vs NG-SAC-M); no screen points or SHAP figure; outputs in analysis_test2/.
 5. Figures: per-class bars per scenario (with theta_k), CTFI bars, CTFI under both target sets, Urgent on-time vs energy
    scatter (+ the beta-screen runs: validation logs, seed 0, 100 episodes; a screen log is used only
    if it matches the beta_<method>.json screen record; the screen100-tagged logs are tried first,
@@ -44,6 +54,7 @@ rules are training-free and logged as seed 0. Test split = evaluation seeds 42-7
 
 Run:
   python -m experiments.analyze --config configs/sev.yaml
+  python -m experiments.analyze --config configs/sev.yaml --split test2 --methods priority_rule ngsac_m ...
 Outputs: results/sev/analysis/{summary,tests,criteria,screen_points}.csv and figures/*.png.
 Needs results/sev/theta.json (frozen) and results/sev/theta_parity.json (D14).
 """
@@ -58,7 +69,7 @@ from scipy import stats
 
 from env import FEATURES, load_config
 from env.config import results_dir
-from experiments.runner import EVAL_SEEDS, SCENARIOS, log_name
+from experiments.runner import SCENARIOS, SPLITS, log_name
 from fairness.metrics import CLASSES, ctfi, jain, run_summary
 
 TRAIN_SEEDS = (0, 1, 2)
@@ -85,7 +96,10 @@ BASE_METRICS = ["D_I", "D_A", "D_U", "inversions", "MDR", "MDR_urg", "latency", 
                 "guard_device", "guard_patient"]       # do not depend on theta
 QC = ["q_I", "q_A", "q_U", "CTFI"]                     # primary: from the seed's mean D_k (Aya, Nov 16)
 QC_RUN = [f"{c}_run" for c in QC]                      # secondary: per run, then averaged
-THETA_SETS = ("frozen", "parity")                      # D14: frozen = primary, parity = sensitivity
+THETA_SETS = ("frozen", "parity", "noinv")            # D14, D17 (noinv when its file exists)
+PRIMARY = {"eval": "frozen", "test2": "noinv"}           # D17: noinv primary for test2, frozen for eval
+RULES = ("no_offloading", "priority_rule", "earliest_finish")   # training-free, logged as seed 0
+OUT_DIR = {"eval": "analysis", "test2": "analysis_test2"}
 
 
 def sfx(th):
@@ -110,9 +124,20 @@ SCREEN = {"static_penalty": (0.05, 0.1, 0.2, 0.5), "ours": (0.05, 0.1, 0.2, 0.5)
 LABEL = {m: lab for m, lab, *_ in METHODS}
 
 
+def methods_from(prefixes):
+    """--methods (test2, D17/D18; ours): (prefix, label, seeds, has run folder); label = prefix."""
+    return [(m, m, (0,), False) if m in RULES else (m, m, TRAIN_SEEDS, True) for m in prefixes]
+
+
+def families_vs_base(methods):
+    """test2: one family, every method vs NG-SAC-M (ours: the revision families are not fixed yet)."""
+    return {"a": [(m, BASE) for m, *_ in methods if m != BASE]}
+
+
 # ---------------------------------------------------------------- 1. inputs
-def check_inputs(logdir, rundir, methods=METHODS, episodes=EPISODES):
+def check_inputs(logdir, rundir, methods=METHODS, episodes=EPISODES, split="eval"):
     """List every missing or incomplete input (ours: stop before any number is computed)."""
+    want = set(SPLITS[split])
     problems = []
     for prefix, _, seeds, has_run in methods:
         for s in seeds:
@@ -126,13 +151,14 @@ def check_inputs(logdir, rundir, methods=METHODS, episodes=EPISODES):
                     if done != episodes:
                         problems.append(f"{run}: {done} episodes done, need {episodes}")
             for sc in SCENARIOS:
-                p = Path(logdir) / log_name(run, sc)
+                p = Path(logdir) / log_name(run, sc, split)
                 if not p.exists():
-                    problems.append(f"eval log missing: {p}")
+                    problems.append(f"{split} log missing: {p}")
                     continue
                 es = set(pd.read_parquet(p, columns=["eval_seed"])["eval_seed"].unique())
-                if es != set(EVAL_SEEDS):
-                    problems.append(f"{p.name}: eval seeds {sorted(es)[:3]}... ({len(es)}), need 42-71")
+                if es != want:
+                    problems.append(f"{p.name}: eval seeds {sorted(es)[:3]}... ({len(es)}), need "
+                                    f"{min(want)}-{max(want)}")
     return problems
 
 
@@ -265,12 +291,12 @@ def run_tests(runs, sm, families=FAMILIES, metrics=TEST_METRICS, sets=THETA_SETS
 
 
 # ---------------------------------------------------------------- 4. criteria
-def criteria(summary, tests, sets=THETA_SETS):
+def criteria(summary, tests, sets=THETA_SETS, families=FAMILIES):
     """Success criteria (plan section 5) per target set, method of family (a) and scenario. Only the
     CTFI criterion depends on the target set; D_U, cost and guardrail criteria are the same."""
     ta = tests[tests.family == "a"]
     rows = []
-    for th, (m, _), sc in itertools.product(sets, FAMILIES["a"], SCENARIOS):
+    for th, (m, _), sc in itertools.product(sets, families["a"], SCENARIOS):
         s = summary[(summary.theta == th) & (summary.method == m) & (summary.scenario == sc)].iloc[0]
         level = "seed" if s["n_seeds"] >= 2 else "run"
 
@@ -366,91 +392,100 @@ def _method_color(m):
         INK if m == BASE else GREY
 
 
-def plot_class_bars(summary, theta, path):
+def plot_class_bars(summary, theta, path, methods=METHODS, th_set="frozen", split="eval"):
     plt = _plt()
     fig, axes = plt.subplots(2, 2, figsize=(13, 7.5), sharey=True)
-    ms = [m for m, *_ in METHODS]
+    ms = [m for m, *_ in methods]
+    label = {m: lab for m, lab, *_ in methods}
     x = np.arange(len(ms))
     w = 0.26
     for ax, sc in zip(axes.flat, SCENARIOS):
-        s = summary[(summary.theta == "frozen") & (summary.scenario == sc)].set_index("method").loc[ms]
+        s = summary[(summary.theta == th_set) & (summary.scenario == sc)].set_index("method").loc[ms]
         for i, k in enumerate(CLASSES):
             c = f"D_{k[0]}"
             ax.bar(x + (i - 1) * w, s[f"{c}_mean"], w * 0.92, yerr=s[f"{c}_std"].fillna(0),
                    color=CLASS_COLORS[k], label=k, error_kw=dict(ecolor=INK2, lw=0.7))
             ax.axhline(theta[sc][k], color=CLASS_COLORS[k], ls="--", lw=1)
-        ax.set_xticks(x, [LABEL[m] for m in ms], rotation=35, ha="right")
+        ax.set_xticks(x, [label[m] for m in ms], rotation=35, ha="right")
         ax.set_title(sc, fontsize=9, color=INK)
         ax.set_ylim(0, 1)
         _style(ax)
     axes[0, 0].set_ylabel("on-time share D_k", fontsize=8, color=INK2)
     axes[1, 0].set_ylabel("on-time share D_k", fontsize=8, color=INK2)
     axes[0, 0].legend(fontsize=7, frameon=False, ncol=3, loc="upper left")
-    fig.suptitle("On-time delivery per class (eval seeds 42-71; bars: mean over training seeds, "
-                 "whiskers: std; dashed: frozen theta_k)", fontsize=10, color=INK)
+    seeds = SPLITS[split]
+    fig.suptitle(f"On-time delivery per class ({split} seeds {seeds[0]}-{seeds[-1]}; bars: mean over "
+                 f"training seeds, whiskers: std; dashed: {th_set} theta_k)", fontsize=10, color=INK)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
 
-def plot_ctfi(summary, path):
+def plot_ctfi(summary, path, methods=METHODS, th_set="frozen", split="eval"):
     plt = _plt()
     fig, axes = plt.subplots(1, 4, figsize=(14, 4), sharex=True)
-    ms = [m for m, *_ in METHODS][::-1]
+    ms = [m for m, *_ in methods][::-1]
+    label = {m: lab for m, lab, *_ in methods}
     y = np.arange(len(ms))
     for ax, sc in zip(axes, SCENARIOS):
-        s = summary[(summary.theta == "frozen") & (summary.scenario == sc)].set_index("method").loc[ms]
+        s = summary[(summary.theta == th_set) & (summary.scenario == sc)].set_index("method").loc[ms]
         ax.barh(y, s["CTFI_mean"], 0.7, xerr=s["CTFI_std"].fillna(0),
                 color=[_method_color(m) for m in ms], error_kw=dict(ecolor=INK2, lw=0.7))
         for yi, v in zip(y, s["CTFI_mean"]):
             ax.text(v + 0.01, yi, f"{v:.3f}", va="center", fontsize=6.5, color=INK2)
-        ax.set_yticks(y, [LABEL[m] for m in ms])
+        ax.set_yticks(y, [label[m] for m in ms])
         ax.set_xlim(0, 1.12)
         ax.set_title(sc, fontsize=9, color=INK)
         ax.set_xlabel("CTFI", fontsize=8, color=INK2)
         _style(ax, "x")
-    fig.suptitle("CTFI from each seed's mean D_k (eval seeds 42-71), mean over training seeds "
-                 "(whiskers: std), frozen validation theta",
+    seeds = SPLITS[split]
+    fig.suptitle(f"CTFI from each seed's mean D_k ({split} seeds {seeds[0]}-{seeds[-1]}), mean over "
+                 f"training seeds (whiskers: std), {th_set} validation theta",
                  fontsize=10, color=INK)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
 
-def plot_ctfi_both(summary, thetas, path):
-    """D14: CTFI under the frozen (primary) and parity (sensitivity) targets, side by side."""
+def plot_ctfi_both(summary, thetas, path, methods=METHODS, primary="frozen", split="eval"):
+    """D14/D17: CTFI under every target set in thetas (frozen, parity, noinv), side by side."""
     plt = _plt()
     fig, axes = plt.subplots(1, 4, figsize=(15, 4.4), sharex=True)
-    ms = [m for m, *_ in METHODS][::-1]
+    ms = [m for m, *_ in methods][::-1]
+    label = {m: lab for m, lab, *_ in methods}
     y = np.arange(len(ms))
-    h = 0.38
+    sets = [th for th in THETA_SETS if th in thetas]
+    h = 0.8 / len(sets)
+    colors = {"frozen": BLUE, "parity": YELLOW, "noinv": AQUA}
     for ax, sc in zip(axes, SCENARIOS):
-        for i, (th, color) in enumerate((("frozen", BLUE), ("parity", YELLOW))):
+        for i, th in enumerate(sets):
             s = summary[(summary.theta == th) & (summary.scenario == sc)].set_index("method").loc[ms]
-            ax.barh(y + (0.5 - i) * h, s["CTFI_mean"], h * 0.9, xerr=s["CTFI_std"].fillna(0),
-                    color=color, error_kw=dict(ecolor=INK2, lw=0.6),
-                    label=f"theta={th}" + (" (primary)" if th == "frozen" else " (sensitivity)"))
-        ax.set_yticks(y, [LABEL[m] for m in ms])
+            ax.barh(y + ((len(sets) - 1) / 2 - i) * h, s["CTFI_mean"], h * 0.9,
+                    xerr=s["CTFI_std"].fillna(0), color=colors[th], error_kw=dict(ecolor=INK2, lw=0.6),
+                    label=f"theta={th}" + (" (primary)" if th == primary else " (sensitivity)"))
+        ax.set_yticks(y, [label[m] for m in ms])
         ax.set_xlim(0, 1.05)
         par = thetas["parity"][sc]["Urgent"]
         ax.set_title(f"{sc} (parity theta = {par:.3f})", fontsize=9, color=INK)
         ax.set_xlabel("CTFI", fontsize=8, color=INK2)
         _style(ax, "x")
     axes[0].legend(fontsize=7, frameon=False, loc="lower left")
-    fig.suptitle("CTFI under the frozen D11 targets and the D14 parity targets (NG-SAC-M validation "
-                 "MDR, all classes); eval seeds 42-71, mean over training seeds, whiskers: std",
+    seeds = SPLITS[split]
+    fig.suptitle("CTFI under the target sets (frozen D11, parity D14 = NG-SAC-M validation MDR, noinv "
+                 f"D17 = NG-SAC-M validation D_I); {split} seeds {seeds[0]}-{seeds[-1]}, mean over "
+                 "training seeds, whiskers: std",
                  fontsize=9.5, color=INK)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
 
-def plot_scatter(summary, screen, val_base, path):
+def plot_scatter(summary, screen, val_base, path, th_set="frozen"):
     plt = _plt()
     fig, axes = plt.subplots(2, 2, figsize=(12, 9))
     markers = {"static_penalty": "s", "ours": "^", "ours_ctrl": "D"}
     for ax, sc in zip(axes.flat, SCENARIOS):
-        s = summary[(summary.theta == "frozen") & (summary.scenario == sc)]
+        s = summary[(summary.theta == th_set) & (summary.scenario == sc)]
         for _, r in s.iterrows():
             ax.errorbar(r["energy_mean"], r["D_U_mean"], xerr=np.nan_to_num(r["energy_std"]),
                         yerr=np.nan_to_num(r["D_U_std"]), fmt="o", ms=7, color=_method_color(r["method"]),
@@ -546,19 +581,22 @@ def val_baseline(logdir):
 
 
 # ---------------------------------------------------------------- main
-def print_summary(summary, crit):
+def print_summary(summary, crit, primary="frozen"):
     cols = ["D_I_mean", "D_A_mean", "D_U_mean", "CTFI_mean", "MDR_mean", "energy_ratio",
             "latency_ratio", "guard_device_ratio", "guard_patient_ratio"]
     pd.set_option("display.width", 220)
     pd.set_option("display.float_format", lambda v: f"{v:.3f}")
     for sc in SCENARIOS:
-        s = summary[(summary.theta == "frozen") & (summary.scenario == sc)].set_index("label")[cols]
+        s = summary[(summary.theta == primary) & (summary.scenario == sc)].set_index("label")[cols]
         s.columns = [c.replace("_mean", "").replace("guard_", "g_") for c in cols]
-        s["CTFI_parity"] = summary[(summary.theta == "parity") &
-                                   (summary.scenario == sc)].set_index("label")["CTFI_mean"]
-        print(f"\n{sc} (mean over seed means; CTFI = frozen theta, CTFI_parity = D14)")
+        others = [th for th in THETA_SETS if th != primary and th in set(summary.theta)]
+        for th in others:
+            s[f"CTFI_{th}"] = summary[(summary.theta == th) &
+                                      (summary.scenario == sc)].set_index("label")["CTFI_mean"]
+        print(f"\n{sc} (mean over seed means; CTFI = {primary} theta (primary), "
+              f"{', '.join('CTFI_' + t for t in others)} = sensitivity)")
         print(s.to_string())
-    for th in THETA_SETS:
+    for th in [t for t in THETA_SETS if t in set(crit.theta)]:
         print(f"\nSuccess criteria, theta={th} (pass per scenario):")
         c = crit[crit.theta == th]
         print(c.pivot(index="method", columns="scenario", values="pass")[list(SCENARIOS)].to_string())
@@ -567,12 +605,28 @@ def print_summary(summary, crit):
 def main(argv=None, res_dir=None, cfg=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/sev.yaml", help="default: the main (sev) setting")
+    ap.add_argument("--split", default="eval", choices=list(PRIMARY),
+                    help="eval = Step 4 methods, seeds 42-71 (frozen theta primary); test2 = seeds "
+                         "200-229, needs --methods (noinv theta primary, D17)")
+    ap.add_argument("--methods", nargs="+", default=None,
+                    help="log prefixes, e.g. priority_rule ngsac_m static_penalty_b0.2 ours_act_q_b0.5 "
+                         "(must include ngsac_m); eval default = the Step 4 list")
     args = ap.parse_args(argv)
     cfg = cfg or load_config(args.config)
     res_dir = Path(res_dir) if res_dir else results_dir(cfg)
-    logdir, rundir, out = res_dir / "logs", res_dir / "runs", res_dir / "analysis"
+    split, primary = args.split, PRIMARY[args.split]
+    logdir, rundir, out = res_dir / "logs", res_dir / "runs", res_dir / OUT_DIR[split]
+    if args.methods:
+        if BASE not in args.methods:
+            ap.error(f"--methods must include {BASE} (the comparison base)")
+        methods = methods_from(args.methods)
+        families = families_vs_base(methods)
+    elif split == "test2":
+        ap.error("--split test2 needs --methods (the revision methods and their betas)")
+    else:
+        methods, families = METHODS, FAMILIES
 
-    problems = check_inputs(logdir, rundir)
+    problems = check_inputs(logdir, rundir, methods, split=split)
     if problems:
         print("Missing or incomplete inputs (nothing computed):")
         for p in problems:
@@ -590,13 +644,27 @@ def main(argv=None, res_dir=None, cfg=None):
     if not pfile.get("parity") or pfile.get("split") != "validation":
         raise SystemExit(f"{ppath} is not a D14 parity theta on the validation split")
     thetas = {"frozen": theta, "parity": pfile["theta"]}
+    npath = res_dir / "theta_noinv.json"                       # D17
+    if npath.exists():
+        nfile = json.loads(npath.read_text())
+        if not nfile.get("noinv") or nfile.get("split") != "validation":
+            raise SystemExit(f"{npath} is not a D17 no-inversion theta on the validation split")
+        thetas["noinv"] = nfile["theta"]
+    elif primary == "noinv":
+        raise SystemExit(f"no {npath}; make it with python -m experiments.theta --config configs/sev.yaml --noinv")
+    sets = tuple(th for th in THETA_SETS if th in thetas)
 
-    runs = load_runs(logdir, thetas)
+    runs = load_runs(logdir, thetas, methods, split)
     sm = seed_means(runs, thetas)
-    summary = summarize_methods(sm)
-    tests = run_tests(runs, sm)
-    crit = criteria(summary, tests)
-    screen, notes = screen_points(logdir, res_dir)
+    summary = summarize_methods(sm, methods, sets)
+    tests = run_tests(runs, sm, families, sets=sets)
+    crit = criteria(summary, tests, sets, families)
+    summary["primary"] = summary["theta"] == primary
+    crit["primary"] = crit["theta"] == primary
+    if split == "eval":
+        screen, notes = screen_points(logdir, res_dir)
+    else:                                                       # test2: no screen points (ours)
+        screen, notes = pd.DataFrame(columns=["method", "beta", "scenario", "D_U", "energy", "log"]), []
 
     (out / "figures").mkdir(parents=True, exist_ok=True)
     summary.to_csv(out / "summary.csv", index=False)
@@ -604,12 +672,15 @@ def main(argv=None, res_dir=None, cfg=None):
     crit.to_csv(out / "criteria.csv", index=False)
     screen.to_csv(out / "screen_points.csv", index=False)
 
-    plot_class_bars(summary, theta, out / "figures" / "class_bars.png")
-    plot_ctfi(summary, out / "figures" / "ctfi_bars.png")
-    plot_ctfi_both(summary, thetas, out / "figures" / "ctfi_frozen_vs_parity.png")
-    plot_scatter(summary, screen, val_baseline(logdir), out / "figures" / "urgent_vs_energy.png")
+    plot_class_bars(summary, thetas[primary], out / "figures" / "class_bars.png", methods, primary, split)
+    plot_ctfi(summary, out / "figures" / "ctfi_bars.png", methods, primary, split)
+    plot_ctfi_both(summary, thetas, out / "figures" / "ctfi_frozen_vs_parity.png", methods, primary, split)
+    plot_scatter(summary, screen, val_baseline(logdir) if split == "eval" else None,
+                 out / "figures" / "urgent_vs_energy.png", primary)
     shap_dir = res_dir / "shap"
-    if (shap_dir / "phi_seed0.parquet").exists():
+    if split != "eval":
+        pass                                                    # test2: the SHAP figure is the eval one
+    elif (shap_dir / "phi_seed0.parquet").exists():
         sel = {n: json.loads((res_dir / n).read_text())["classes"]
                for n in ("shap_selection.json", "shap_selection_ctrl.json")}
         plot_shap(shap_deltas(shap_dir),
@@ -619,7 +690,7 @@ def main(argv=None, res_dir=None, cfg=None):
     else:
         notes.append(f"no phi files in {shap_dir}: SHAP figure skipped")
 
-    print_summary(summary, crit)
+    print_summary(summary, crit, primary)
     for n in notes:
         print("Note: " + n)
     print(f"\nSaved {out}/summary.csv, tests.csv, criteria.csv, screen_points.csv, figures/")

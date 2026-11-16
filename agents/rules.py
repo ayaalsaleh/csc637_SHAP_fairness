@@ -53,6 +53,27 @@ class NGSACProxy:
         return int(self.rng.integers(env.S)) + 1
 
 
+class EarliestFinish:
+    """DIAGNOSTIC ONLY (ours, Nov 16; experiments/bounds.py): each message goes to the option with
+    the smallest latency given the current state, computed with the env's own latency formulas:
+    local l_loc * c_local / cpu_h ([9] Eq. 3 form, Step 2h scope) or server j's latency(j, c, l_off)
+    ([9] Eq. 5 with the queueing rule, plan 12.5). Class-blind and energy-blind; ties -> lowest
+    action. Host mode (one host, migration only when the env forces it for a weak host), so it
+    handles messages like NG-SAC-M. Not a baseline; never used for theta, beta or a test."""
+    name = "earliest_finish"
+    mode = "host"
+
+    def act(self, obs, env):
+        m, h = env.msg, env.handler
+        # a dead host drops local tasks (D9), so local is not an option there
+        lat = [env.cfg["latency"]["l_loc"] * m["complexity_local"] / env.devices.cpu[h]
+               if h is not None and env.devices.alive[h] else np.inf]
+        lat += [env.servers.latency(j, m["complexity"], env.cfg["latency"]["l_off"])
+                for j in range(env.S)]
+        return int(np.argmin(lat))
+
+
 BASELINES = {p.name: p for p in (NoOffloading, PriorityRule)}
+DIAGNOSTIC = {p.name: p for p in (EarliestFinish,)}     # bounds.py only (not run by run_baselines)
 # Calibration-only policies: run by run_baselines as a check, never a baseline.
 CALIBRATION = {p.name: p for p in (NGSACProxy,)}

@@ -23,8 +23,15 @@ primary): theta_k[scenario] = NG-SAC-M's overall MDR on the validation split (me
 the seed means of the per-run MDR), the same value for all three classes. Saved to
 <results>/theta_parity.json (never theta.json); an existing file is kept unless --force.
 
+No-inversion targets (--noinv; D17, Aya, Nov 16; PRIMARY CTFI for the test2 comparison, frozen and
+parity are then sensitivity sets): theta_k[scenario] = NG-SAC-M's Informative on-time rate D_I on the
+validation split (D_I per run, mean over runs per seed, then mean over seeds 0-2), the same value for
+all three classes ("no class served worse than the benchmark's best-served class"). Saved to
+<results>/theta_noinv.json (never theta.json or theta_parity.json); kept unless --force.
+
 Run:
   python -m experiments.theta --config configs/sev.yaml --parity      (D14: theta_parity.json)
+  python -m experiments.theta --config configs/sev.yaml --noinv       (D17: theta_noinv.json)
   python -m experiments.theta --config configs/sev.yaml --freeze
       (D11: writes results/sev/theta.json and results/sev/theta_eval.json)
   python -m experiments.theta --config configs/sev.yaml --methods ngsac_m priority_rule
@@ -142,6 +149,24 @@ def compute_parity(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
                     "sensitivity analysis only, the frozen theta.json stays primary"}
 
 
+def compute_noinv(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
+    """D17 no-inversion targets: per scenario, NG-SAC-M's Informative D_I (class_rates: per run, mean
+    over runs per seed, then mean over seeds 0-2), the same theta for every class. Stops unless the
+    logs found are exactly seeds 0-2 (D11 seed rule)."""
+    rates, found, per_seed = class_rates(spec, split, logdir)
+    if found != list(seeds):
+        raise SystemExit(f"--noinv: {spec} has {split} logs for seeds {found}, D17 needs {list(seeds)}")
+    theta = {sc: {k: rates[sc]["Informative"] for k in CLASSES} for sc in SCENARIOS}
+    return {"split": split, "split_seeds": list(SPLITS[split]), "methods": [spec],
+            "training_seeds": {spec: list(seeds)}, "theta": theta, "D_k": rates, "D_k_per_seed": per_seed,
+            "from_method": {sc: {k: spec for k in CLASSES} for sc in SCENARIOS},
+            "noinv": True, "decision": "D17",
+            "rule": "D17: theta_k = NG-SAC-M Informative on-time rate D_I per scenario (per run, mean over "
+                    "runs per seed, then mean over seeds 0-2), validation split, the same for all three "
+                    "classes (no class served worse than the benchmark's best-served class); primary "
+                    "CTFI for the test2 comparison"}
+
+
 def provenance(cfg, logdir):
     """Fields that record how a frozen theta was made (ours, Step 3a)."""
     from experiments.train import git_commit           # local import: train imports torch
@@ -170,6 +195,8 @@ def main(argv=None, logdir=None, cfg=None):
                     help="with --freeze / --parity: overwrite an existing theta.json / theta_parity.json")
     ap.add_argument("--parity", action="store_true",
                     help="D14: write <results>/theta_parity.json (NG-SAC-M validation MDR, all classes)")
+    ap.add_argument("--noinv", action="store_true",
+                    help="D17: write <results>/theta_noinv.json (NG-SAC-M validation D_I, all classes)")
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
                          "outputs go to that setting's results folder; ours, Step 2g)")
@@ -178,6 +205,22 @@ def main(argv=None, logdir=None, cfg=None):
     cfg = cfg or load_config(args.config)
     res_dir = results_dir(cfg)
     logdir = Path(logdir) if logdir else res_dir / "logs"   # Step 2g: logs of the setting
+
+    if args.noinv:
+        path = res_dir / "theta_noinv.json"                 # D17: never theta.json / theta_parity.json
+        if path.exists() and not args.force:
+            raise SystemExit(f"{path} exists; use --force to rewrite it")
+        res = compute_noinv(logdir)
+        res.update(provenance(cfg, logdir))
+        res["frozen"] = False
+        res["decision"] = "D17"
+        res["use"] = ("primary CTFI for the test2 comparison (experiments.analyze --split test2); "
+                      "frozen theta.json and theta_parity.json are sensitivity sets there")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(res, indent=2))
+        print_theta(res, f"D17 no-inversion, validation logs in {logdir}")
+        print(f"Saved {path}")
+        return res
 
     if args.parity:
         path = res_dir / "theta_parity.json"

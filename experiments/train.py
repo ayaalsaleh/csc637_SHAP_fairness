@@ -21,6 +21,8 @@ Run:
   python -m experiments.train --config configs/sev.yaml --method ours_act --beta 0.5 --seed 0 --episodes 100
   python -m experiments.train --config configs/sev.yaml --method ours_act_lag --eta 0.05 --seed 0 --episodes 100
                                                                      # D15 / D16 (need shap_selection_act.json)
+  python -m experiments.train --config configs/sev.yaml --method ours_act_q --beta 0.5 --seed 0 --episodes 100
+                                                                     # D18: 19 inputs (agents/q_obs.py)
 Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
 results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
@@ -40,6 +42,7 @@ import numpy as np
 import torch
 
 from agents.ngsac_m import NGSACM
+from agents.q_obs import N_Q, QOBS_METHODS, ShortfallTracker
 from env import HospitalEnv, load_config
 from env.config import CLASSES, ROOT, results_dir
 from reward import ADDONS, TAKES_ETA, make_addon
@@ -58,7 +61,10 @@ METHODS = {"ngsac_m": dict(use_migration=True),
            # D15/D16 (Nov 16, revision after the Step 4 results): action-aware correction, its
            # Lagrangian form and ablations (reward/act_reward.py, shap_selection_act.json)
            "ours_act": dict(use_migration=True), "ours_act_lag": dict(use_migration=True),
-           "v1_act": dict(use_migration=True), "v2_act": dict(use_migration=True)}
+           "v1_act": dict(use_migration=True), "v2_act": dict(use_migration=True),
+           # D18 (Nov 16): ours_act + 3 observation inputs q_I, q_A, q_U (agents/q_obs.py), 16 -> 19
+           # inputs for this method only; every other method keeps the 16 env features
+           "ours_act_q": dict(use_migration=True, n_state=16 + N_Q)}
 
 
 def run_name(method, seed, beta=None, eta=None):
@@ -152,6 +158,9 @@ def main(argv=None, cfg=None):
     info = run_info(cfg, device)   # computed once per run (git call), written with each checkpoint
 
     agent = NGSACM(cfg, seed=args.seed, device=device, **METHODS[args.method])
+    # D18: shortfall observation (per-shift window); None = the 16 env features as before
+    tracker = ShortfallTracker.from_config(cfg) if args.method in QOBS_METHODS else None
+    aug = tracker.augment if tracker is not None else (lambda o: o)
     env = HospitalEnv(cfg, mode="host")
     rng = np.random.default_rng(args.seed)
     start_ep, total_steps = 0, 0
@@ -182,15 +191,20 @@ def main(argv=None, cfg=None):
         t0 = time.time()
         scenario = cycle[ep % len(cycle)]
         obs, _ = env.reset(seed=episode_seed(args.seed, ep), options={"scenario": scenario})
+        if tracker is not None:
+            tracker.reset(scenario)                         # D18: window per shift (agents/q_obs.py)
         done, ep_ret, ep_addon, recs, losses = False, 0.0, 0.0, [], []
         while not done:
             # ours: standard SAC warm-up (random actions, no migration for the first 512 steps)
             learning = total_steps >= c["warmup"]
-            obs_mig = obs                                   # pre-migration obs, M decides on it (J3)
-            obs = env.pre_step(agent.migrate(obs_mig) if learning else False)
+            obs_mig = aug(obs)                              # pre-migration obs, M decides on it (J3)
+            obs = aug(env.pre_step(agent.migrate(obs_mig) if learning else False))
             a = agent.act(obs) if learning else int(rng.integers(6))
             # ours: done = 1 at the end of the shift (t = T) stops bootstrapping; [9] does not say
             obs2, r, done, _, rec = env.step(a)
+            if tracker is not None:
+                tracker.update(rec)                         # D18: q of s2 includes this message
+            obs2 = aug(obs2)
             # [9] Eq. 9 with Psi = -Phi:  r' = r + w (gamma * (-Phi') - (-Phi))
             r_shaped = r + w * (rec["phi"] - gamma * rec["phi_next"])
             # reward add-on hook (ours): one extra term at the step the message is handled
@@ -210,7 +224,7 @@ def main(argv=None, cfg=None):
                     losses.append(agent.update())
             ep_ret += r_shaped
             recs.append(rec)
-            obs = obs2
+            obs = obs2[:16] if tracker is not None else obs2   # env features; aug() adds q again
 
         on_time = np.array([x["on_time"] for x in recs])
         cls = np.array([x["class"] for x in recs])
@@ -247,6 +261,7 @@ def main(argv=None, cfg=None):
             (out / "meta.json").write_text(json.dumps({
                 "method": args.method, "seed": args.seed, "beta": beta,
                 **({"eta": eta} if eta is not None else {}), "episodes_done": ep + 1,
+                "n_state": agent.n_state,                       # D18: 19 for ours_act_q, else 16
                 "episodes_total": episodes, "total_steps": total_steps, **info,
                 "train_rng": rng.bit_generator.state,       # warm-up action RNG, for --resume
                 # Step C (ours): the add-on's running q_k windows and kappa, for --resume / provenance

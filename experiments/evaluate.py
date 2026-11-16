@@ -21,6 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from agents.ngsac_m import NGSACM
+from agents.q_obs import QOBS_METHODS, QObsPolicy, ShortfallTracker
 from env import load_config
 from env.config import results_dir
 from experiments.runner import SCENARIOS, SPLITS, evaluate, log_name, summary_name
@@ -60,11 +61,15 @@ def main(argv=None, cfg=None):
     agent.load(run / args.model)
     agent.greedy = True                # the reward add-on is training-only; acting is plain NG-SAC-M
     agent.name = meta["method"]
+    policy = agent
+    if meta["method"] in QOBS_METHODS:
+        # D18: same q_k as in training (parity targets, window 200), window starts empty each shift
+        policy = QObsPolicy(agent, ShortfallTracker.from_config(cfg))
 
     if args.tag is None and args.model != "model.pt":
         print(f"Note: --model {args.model} without --tag writes the same file names as model.pt")
     seeds = SPLITS[args.split][: args.runs]
-    logs = evaluate(agent, seeds=seeds, cfg=cfg, train_seed=meta["seed"])
+    logs = evaluate(policy, seeds=seeds, cfg=cfg, train_seed=meta["seed"])
     if beta is not None:
         logs["beta"] = beta
     if args.tag:
