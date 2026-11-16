@@ -18,6 +18,9 @@ Run:
                                                                      # Step C beta screen (needs shap_selection.json)
   python -m experiments.train --config configs/sev.yaml --method ours_ctrl --beta 0.1 --seed 0 --episodes 100
                                                                      # D13 variant (needs shap_selection_ctrl.json)
+  python -m experiments.train --config configs/sev.yaml --method ours_act --beta 0.5 --seed 0 --episodes 100
+  python -m experiments.train --config configs/sev.yaml --method ours_act_lag --eta 0.05 --seed 0 --episodes 100
+                                                                     # D15 / D16 (need shap_selection_act.json)
 Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
 results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
@@ -39,7 +42,7 @@ import torch
 from agents.ngsac_m import NGSACM
 from env import HospitalEnv, load_config
 from env.config import CLASSES, ROOT, results_dir
-from reward import ADDONS, make_addon
+from reward import ADDONS, TAKES_ETA, make_addon
 
 # method -> NGSACM kwargs. Every method is NG-SAC-M; they differ only in the reward add-on
 # (reward/ADDONS). static_penalty: plan section 13.2 (D4).
@@ -51,11 +54,20 @@ METHODS = {"ngsac_m": dict(use_migration=True),
            "ours": dict(use_migration=True), "v1": dict(use_migration=True),
            "v2": dict(use_migration=True), "v3": dict(use_migration=True),
            # D13 (Nov 14): ours with F*_k from load_s1-load_s5 only (shap_selection_ctrl.json)
-           "ours_ctrl": dict(use_migration=True)}
+           "ours_ctrl": dict(use_migration=True),
+           # D15/D16 (Nov 16, revision after the Step 4 results): action-aware correction, its
+           # Lagrangian form and ablations (reward/act_reward.py, shap_selection_act.json)
+           "ours_act": dict(use_migration=True), "ours_act_lag": dict(use_migration=True),
+           "v1_act": dict(use_migration=True), "v2_act": dict(use_migration=True)}
 
 
-def run_name(method, seed, beta=None):
-    """Run folder name: <method>_seed<s>, or <method>_b<beta>_seed<s> for methods with a beta."""
+def run_name(method, seed, beta=None, eta=None):
+    """Run folder name: <method>_seed<s>, or <method>_b<beta>_seed<s> for methods with a beta.
+    D16: ours_act_lag runs are named by eta, <method>_eta<eta>_seed<s> (beta is only the start
+    value of beta_s, 0.2; a different start adds _b<beta>)."""
+    if eta is not None:
+        b = "" if beta is None or abs(beta - 0.2) < 1e-12 else f"_b{beta:g}"
+        return f"{method}_eta{eta:g}{b}_seed{seed}"
     return f"{method}_seed{seed}" if beta is None else f"{method}_b{beta:g}_seed{seed}"
 
 
@@ -109,6 +121,9 @@ def main(argv=None, cfg=None):
     ap.add_argument("--beta", type=float, default=None,
                     help="add-on weight (static_penalty: beta_s, default config static_penalty.beta; "
                          "ours/v1-v3: beta, default config shap_reward.beta)")
+    ap.add_argument("--eta", type=float, default=None,
+                    help="ours_act_lag only (D16): step size of the per-scenario beta_s update "
+                         "(default config act_reward.eta); --beta is then the start value (0.2)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
@@ -125,9 +140,12 @@ def main(argv=None, cfg=None):
     episodes = args.episodes or c["episodes"]
     if args.method not in ADDONS and args.beta is not None:
         ap.error(f"--beta has no effect for {args.method}")
-    addon = make_addon(args.method, cfg, args.beta)      # None for ngsac_m: reward unchanged
+    if args.eta is not None and args.method not in TAKES_ETA:
+        ap.error(f"--eta is only for {TAKES_ETA} (D16)")
+    addon = make_addon(args.method, cfg, args.beta, args.eta)   # None for ngsac_m: reward unchanged
     beta = getattr(addon, "beta", None)
-    out = Path(args.out) if args.out else results_dir(cfg) / "runs" / run_name(args.method, args.seed, beta)
+    eta = getattr(addon, "eta", None)                            # D16 only
+    out = Path(args.out) if args.out else results_dir(cfg) / "runs" / run_name(args.method, args.seed, beta, eta)
     out.mkdir(parents=True, exist_ok=True)
     device = pick_device(args.device)
     torch.set_num_threads(max(1, torch.get_num_threads()))
@@ -206,15 +224,20 @@ def main(argv=None, cfg=None):
             row["addon"] = ep_addon                  # sum of add-on terms this episode (in return)
         for k in CLASSES:
             row[f"D_{k[0]}"] = on_time[cls == k].mean() if (cls == k).any() else np.nan
+        # D16: per-scenario beta_s update after the episode; log beta_s (used in this episode),
+        # beta_s_next, D_U_window and E_ep / E_ref
+        if hasattr(addon, "end_episode"):
+            row.update(addon.end_episode(scenario, row["energy"]))
         # always write the loss columns (NaN in warm-up-only episodes), so the CSV header
         # written by episode 0 matches every later row (ours: bug fix, Step 2b)
         for key in LOSS_KEYS:
             row[key] = float(np.mean([l[key] for l in losses])) if losses else np.nan
         import pandas as pd
         pd.DataFrame([row]).to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
+        lag = f"  beta_s {row['beta_s']:.3f}->{row['beta_s_next']:.3f}" if "beta_s" in row else ""
         print(f"ep {ep:3d} {scenario:<12s} return {ep_ret:7.1f}  MDR {row['MDR']:.3f}  "
               f"D_U {row['D_U']:.3f}  off {row['offload_pct']:5.1f}%  migr {row['migrations']:3d}  "
-              f"{row['seconds']:.0f}s", flush=True)
+              f"{row['seconds']:.0f}s{lag}", flush=True)
 
         if args.snapshot_every > 0 and (ep + 1) % args.snapshot_every == 0:
             agent.save(out / f"model_ep{ep + 1}.pt", with_buffer=False)
@@ -222,7 +245,8 @@ def main(argv=None, cfg=None):
         if (ep + 1) % args.ckpt_every == 0 or ep + 1 == episodes or time_up:
             agent.save(out / "ckpt.pt", with_buffer=True)
             (out / "meta.json").write_text(json.dumps({
-                "method": args.method, "seed": args.seed, "beta": beta, "episodes_done": ep + 1,
+                "method": args.method, "seed": args.seed, "beta": beta,
+                **({"eta": eta} if eta is not None else {}), "episodes_done": ep + 1,
                 "episodes_total": episodes, "total_steps": total_steps, **info,
                 "train_rng": rng.bit_generator.state,       # warm-up action RNG, for --resume
                 # Step C (ours): the add-on's running q_k windows and kappa, for --resume / provenance

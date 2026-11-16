@@ -11,6 +11,8 @@ experiments.train.run_name, e.g. static_penalty_b0.1_seed0) and prints the mean
 metrics per scenario (also saved as <run>/eval_summary[_<tag>][_val].csv). Methods with
 a beta get a `beta` column in the logs; snapshot evaluations get a `tag` column.
 --split validation uses seeds 100-109 (plan section 13, beta selection only).
+--split test2 uses seeds 200-229, a fresh test set (D15/D16: final comparison after the
+revision that followed the Step 4 results); files get _test2. The eval split is unchanged.
 """
 import argparse
 import json
@@ -36,7 +38,8 @@ def main(argv=None, cfg=None):
     # ours (Step 2f): keeps snapshot evaluations apart from the final model's files
     ap.add_argument("--tag", default=None, help="name suffix for logs and summary, e.g. ep150")
     ap.add_argument("--split", default="eval", choices=list(SPLITS),
-                    help="eval = seeds 42-71; validation = seeds 100-109 (files get _val)")
+                    help="eval = seeds 42-71; validation = seeds 100-109 (files get _val); "
+                         "test2 = seeds 200-229 (files get _test2; D15/D16 final comparison)")
     ap.add_argument("--logdir", default=None, help="default: <results of the setting>/logs")
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
@@ -68,7 +71,9 @@ def main(argv=None, cfg=None):
         logs["tag"] = args.tag
     logdir = Path(args.logdir) if args.logdir else results_dir(cfg) / "logs"
     logdir.mkdir(parents=True, exist_ok=True)
-    name = run_name(meta["method"], meta["seed"], beta)
+    if meta.get("eta") is not None:                     # D16: ours_act_lag
+        logs["eta"] = meta["eta"]
+    name = run_name(meta["method"], meta["seed"], beta, meta.get("eta"))
     for sc, g in logs.groupby("scenario"):
         g.to_parquet(logdir / log_name(name, sc, args.split, args.tag), index=False)
     per_run = summarize(logs)

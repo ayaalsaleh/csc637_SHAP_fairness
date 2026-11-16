@@ -18,7 +18,13 @@ A method is given as a log-name prefix:
   priority_rule           (the rules are logged as seed 0)
 Snapshot logs (<run>_ep150_<scenario>.parquet) never match.
 
+Parity targets (--parity; D14, Aya, Nov 16; sensitivity analysis only, the frozen theta stays
+primary): theta_k[scenario] = NG-SAC-M's overall MDR on the validation split (mean over seeds 0-2 of
+the seed means of the per-run MDR), the same value for all three classes. Saved to
+<results>/theta_parity.json (never theta.json); an existing file is kept unless --force.
+
 Run:
+  python -m experiments.theta --config configs/sev.yaml --parity      (D14: theta_parity.json)
   python -m experiments.theta --config configs/sev.yaml --freeze
       (D11: writes results/sev/theta.json and results/sev/theta_eval.json)
   python -m experiments.theta --config configs/sev.yaml --methods ngsac_m priority_rule
@@ -112,6 +118,30 @@ def check_target_set(res):
                              f"{res['training_seeds'][m]}, D11 needs {want} (evaluate the missing seed first)")
 
 
+def compute_parity(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
+    """D14 parity targets: per scenario, NG-SAC-M overall MDR (per run, mean over runs per seed, then
+    mean over seeds), the same theta for every class. Stops if a seed or scenario log is missing."""
+    files = find_logs(spec, split, logdir)
+    theta, per_seed = {}, {}
+    for sc in SCENARIOS:
+        missing = [s for s in seeds if (s, sc) not in files]
+        if missing:
+            raise SystemExit(f"--parity: no {split} {sc} log for {spec} seed(s) {missing}")
+        per_seed[sc] = {}
+        for s in seeds:
+            df = pd.read_parquet(files[(s, sc)], columns=["run", "on_time"])
+            per_seed[sc][str(s)] = float(df.groupby("run")["on_time"].mean().mean())
+        mdr = float(np.mean(list(per_seed[sc].values())))
+        theta[sc] = {k: mdr for k in CLASSES}
+    return {"split": split, "split_seeds": list(SPLITS[split]), "methods": [spec],
+            "training_seeds": {spec: list(seeds)}, "theta": theta, "MDR_per_seed": per_seed,
+            "from_method": {sc: {k: spec for k in CLASSES} for sc in SCENARIOS},
+            "parity": True, "decision": "D14",
+            "rule": "D14: theta_k = NG-SAC-M overall MDR per scenario (per run, mean over runs per seed, "
+                    "then mean over seeds 0-2), validation split, the same for all three classes; "
+                    "sensitivity analysis only, the frozen theta.json stays primary"}
+
+
 def provenance(cfg, logdir):
     """Fields that record how a frozen theta was made (ours, Step 3a)."""
     from experiments.train import git_commit           # local import: train imports torch
@@ -136,7 +166,10 @@ def main(argv=None, logdir=None, cfg=None):
     ap.add_argument("--out", default=None, help="output JSON (not with --freeze)")
     ap.add_argument("--freeze", action="store_true",
                     help="D11: write <results>/theta.json (validation) and theta_eval.json (eval, reporting)")
-    ap.add_argument("--force", action="store_true", help="with --freeze: overwrite an existing theta.json")
+    ap.add_argument("--force", action="store_true",
+                    help="with --freeze / --parity: overwrite an existing theta.json / theta_parity.json")
+    ap.add_argument("--parity", action="store_true",
+                    help="D14: write <results>/theta_parity.json (NG-SAC-M validation MDR, all classes)")
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
                          "outputs go to that setting's results folder; ours, Step 2g)")
@@ -145,6 +178,21 @@ def main(argv=None, logdir=None, cfg=None):
     cfg = cfg or load_config(args.config)
     res_dir = results_dir(cfg)
     logdir = Path(logdir) if logdir else res_dir / "logs"   # Step 2g: logs of the setting
+
+    if args.parity:
+        path = res_dir / "theta_parity.json"
+        if path.exists() and not args.force:
+            raise SystemExit(f"{path} exists; use --force to rewrite it")
+        res = compute_parity(logdir)
+        res.update(provenance(cfg, logdir))
+        res["frozen"] = False                     # D14: not the frozen D11 targets
+        res["decision"] = "D14"
+        res["use"] = "sensitivity analysis only (experiments.analyze); frozen theta.json stays primary"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(res, indent=2))
+        print_theta(res, f"D14 parity, validation logs in {logdir}")
+        print(f"Saved {path}")
+        return res
 
     if args.freeze:
         if args.out:

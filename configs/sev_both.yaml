@@ -150,3 +150,14 @@ shap_reward:                # F_SHAP and ablations V1-V3, plan section 12-13 (St
   beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
   window: 200               # q_k = on-time share of the last 200 class-k messages                   plan section 3
   v2_seed: 0                # fixed seed of V2's random feature per class (drawn in Step B)        ours
+
+act_reward:                 # D15 ours_act / v1_act / v2_act, D16 ours_act_lag (Nov 16); reward/act_reward.py
+  # F = -beta * kappa * w_k * (1 - q_k) * (1 + gamma_k * g) for late messages; q_k vs the parity targets (D14);
+  # gamma_k, per-server load stats, kappa, E_ref from <results>/shap_selection_act.json (experiments/act_select.py)
+  beta: 0.2                 # placeholder; screen grid 0.2 / 0.5 / 1.0 (Aya, Nov 16); override with --beta   D15
+  window: 200               # q_k window, same as shap_reward.window                                   plan section 3
+  v2_seed: 0                # fixed seed of v2_act's random non-server feature per class                D15
+  eta: 0.05                 # ours_act_lag step size, override with --eta (screen 0.05 / 0.2)          D16
+  lag_beta0: 0.2            # start value of beta_s per scenario                                         D16
+  lag_beta_max: 2.0         # beta_s clipped to [0, 2]                                                   D16
+  lag_energy_tol: 0.10      # energy margin: penalise E_ep / E_ref above 1.10                            D16

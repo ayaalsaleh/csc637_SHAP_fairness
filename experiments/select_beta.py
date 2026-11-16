@@ -19,7 +19,20 @@ Run:
   python -m experiments.select_beta --config configs/sev.yaml --method static_penalty
   python -m experiments.select_beta --config configs/sev.yaml --method ours
   python -m experiments.select_beta --config configs/sev.yaml --method ours_ctrl   (D13)
+  python -m experiments.select_beta --config configs/sev.yaml --method ours_act --betas 0.2 0.5 1.0 --seeds 0 1 --prefer-tag screen100
+  python -m experiments.select_beta --config configs/sev.yaml --method ours_act_lag --etas 0.05 0.2 --seeds 0 1 --prefer-tag screen100
 Saves <results>/beta_<method>.json (results/ or results/sev/) and prints a table.
+
+D15/D16 additions (Nov 16): --seeds averages each grid point over several training seeds (mean of
+the seed means, as the NG-SAC-M reference; a seed without logs is left out and reported);
+--etas selects over eta for ours_act_lag (runs <method>_eta<eta>_seed<s>, D16) with the same rule;
+Targets (D16 note, Nov 16): the revision selects on the parity targets, frozen targets still
+reported. Default --theta: theta_parity.json for ours_act, ours_act_lag, v1_act, v2_act; the frozen
+theta.json for the earlier methods; pass --theta results/sev/theta_parity.json to score them on
+parity too (output then beta_<method>_parity.json, so the D11 record is kept). Whenever the targets
+are not theta.json, the mean CTFI against the frozen theta.json is reported as well.
+--prefer-tag uses <run>_<tag>_<scenario>_val.parquet where it exists (e.g. screen100, so a later
+300-episode validation evaluation does not replace a screen point), else the untagged log.
 """
 import argparse
 import json
@@ -36,6 +49,27 @@ from experiments.train import run_name
 from fairness.metrics import CLASSES, ctfi, summarize
 
 KEYS = ("D_I", "D_A", "D_U", "energy", "latency")
+# D16 note (Nov 16): the revision selects on the parity targets; frozen targets still reported
+REVISION_METHODS = ("ours_act", "ours_act_lag", "v1_act", "v2_act")
+
+
+def theta_choice(method, theta_arg, res_dir):
+    """(theta path, kind) for select_beta: --theta if given; else theta_parity.json (D14) for the
+    revision methods (D16 note: the revision selects on parity targets), else the frozen
+    theta.json (D11, unchanged for the earlier methods)."""
+    if theta_arg:
+        return Path(theta_arg), "given"
+    if method in REVISION_METHODS:
+        return res_dir / "theta_parity.json", "parity (revision default)"
+    return res_dir / "theta.json", "frozen (D11)"
+
+
+def default_out(method, tfile, res_dir):
+    """beta_<method>.json; for an earlier method scored on parity targets, beta_<method>_parity.json,
+    so its D11 selection record is kept (ours)."""
+    if tfile.get("parity") and method not in REVISION_METHODS:
+        return res_dir / f"beta_{method}_parity.json"
+    return res_dir / f"beta_{method}.json"
 
 
 def scenario_means(run, logdir, tag=None):
@@ -65,6 +99,28 @@ def baseline_means(spec, logdir, tag=None):
         raise SystemExit(f"{spec}: some seeds lack validation logs for all 4 scenarios ({seeds})")
     return {sc: {k: float(np.mean([m[sc][k] for m in per_seed])) for k in KEYS}
             for sc in SCENARIOS}, seeds
+
+
+def grid_point_means(method, value, seeds, logdir, by="beta", prefer_tag=None):
+    """D15/D16 (ours): one grid point (beta, or eta for ours_act_lag) averaged over the training
+    seeds that have all 4 validation logs (mean of the seed means). Returns (means or None,
+    seeds used, tag used per seed)."""
+    per_seed, used, tags = [], [], {}
+    for s in seeds:
+        name = run_name(method, s, None, value) if by == "eta" else run_name(method, s, value)
+        m, t = None, None
+        if prefer_tag:
+            m, t = scenario_means(name, logdir, prefer_tag), prefer_tag
+        if m is None:
+            m, t = scenario_means(name, logdir), None
+        if m is not None:
+            per_seed.append(m)
+            used.append(s)
+            tags[str(s)] = t
+    if not per_seed:
+        return None, [], {}
+    return ({sc: {k: float(np.mean([m[sc][k] for m in per_seed])) for k in KEYS} for sc in SCENARIOS},
+            used, tags)
 
 
 def evaluate_candidate(m, base, theta, tol):
@@ -100,6 +156,12 @@ def main(argv=None, logdir=None):
     ap.add_argument("--theta", default=None,
                     help="theta JSON (default: the frozen <results>/theta.json, D11)")
     ap.add_argument("--seed", type=int, default=0, help="training seed of the beta runs")
+    ap.add_argument("--seeds", type=int, nargs="+", default=None,
+                    help="several training seeds, averaged per grid point (D15/D16); overrides --seed")
+    ap.add_argument("--etas", type=float, nargs="+", default=None,
+                    help="ours_act_lag (D16): eta grid instead of a beta grid")
+    ap.add_argument("--prefer-tag", default=None,
+                    help="use <run>_<tag>_<scenario>_val.parquet where it exists (e.g. screen100)")
     ap.add_argument("--betas", type=float, nargs="+", default=None,
                     help="default: config static_penalty.beta_grid (0.05 0.1 0.2 0.5)")
     ap.add_argument("--baseline", default="ngsac_m",
@@ -117,53 +179,79 @@ def main(argv=None, logdir=None):
     res_dir = results_dir(cfg)          # Step 2g: logs and output of the config's setting
     logdir = Path(logdir) if logdir else res_dir / "logs"
     betas = args.betas or cfg["static_penalty"]["beta_grid"]
-    theta_path = Path(args.theta) if args.theta else res_dir / "theta.json"
+    theta_path, theta_kind = theta_choice(args.method, args.theta, res_dir)
     if not theta_path.exists():
-        raise SystemExit(f"no theta file {theta_path}; freeze it first (experiments.theta --freeze)")
+        raise SystemExit(f"no theta file {theta_path}; create it first (experiments.theta --freeze / --parity)")
     tfile = json.loads(theta_path.read_text())
     theta = tfile["theta"]
-    if not tfile.get("frozen"):
+    print(f"Targets for CTFI: {theta_path} ({'parity, D14' if tfile.get('parity') else theta_kind})")
+    if not tfile.get("frozen") and not tfile.get("parity"):
         print(f"Note: {theta_path} is not a frozen D11 theta file")
+    # D16 note: when selecting on other targets, the frozen D11 CTFI is still reported
+    frozen_path = res_dir / "theta.json"
+    frozen = (json.loads(frozen_path.read_text())["theta"]
+              if frozen_path.exists() and frozen_path.resolve() != theta_path.resolve() else None)
     if tfile.get("split", "validation") != "validation":
         print(f"Note: {theta_path} was computed on the {tfile['split']} split, not validation")
     base, base_seeds = baseline_means(args.baseline, logdir, args.baseline_tag)
     if base is None:
         raise SystemExit(f"missing validation logs for NG-SAC-M ({args.baseline}"
                          f"{'_' + args.baseline_tag if args.baseline_tag else ''}) in {logdir}")
-    candidates, missing = {}, []
+    seeds = args.seeds or [args.seed]
+    by = "eta" if args.etas else "beta"
+    if by == "eta":
+        betas = args.etas
+    candidates, missing, used = {}, [], {}
     for b in betas:
-        m = scenario_means(run_name(args.method, args.seed, b), logdir)
+        m, s_used, tags = grid_point_means(args.method, b, seeds, logdir, by, args.prefer_tag)
         if m is None:
             missing.append(b)
         else:
             candidates[b] = m
+            used[f"{b:g}"] = {"seeds": s_used, "tag": tags}
+            if len(s_used) < len(seeds):
+                print(f"Note: {by} {b:g} has validation logs for seeds {s_used} only (asked {seeds})")
     if missing:
-        print(f"Not run yet (no validation logs), left out: beta {missing}")
+        print(f"Not run yet (no validation logs), left out: {by} {missing}")
     if not candidates:
-        raise SystemExit("no beta run has validation logs yet")
+        raise SystemExit(f"no {by} run has validation logs yet")
     chosen, results = select(candidates, base, theta, args.tol)
+    base_frozen = None
+    if frozen is not None:                                   # secondary: CTFI vs frozen targets
+        _, res_f = select(candidates, base, frozen, args.tol)
+        for b in results:
+            results[b]["mean_CTFI_frozen"] = res_f[b]["mean_CTFI"]
+        base_frozen = float(np.mean([r["CTFI"] for r in evaluate_candidate(base, base, frozen, args.tol)]))
 
     # table: NG-SAC-M reference, then each beta
     base_rows = evaluate_candidate(base, base, theta, args.tol)
-    table = [{"beta": "ngsac_m", **r} for r in base_rows]
+    table = [{by: "ngsac_m", **r} for r in base_rows]
     for b, r in results.items():
-        table += [{"beta": b, **x} for x in r["scenarios"]]
-    df = pd.DataFrame(table)[["beta", "scenario", "CTFI", "q_I", "q_A", "q_U", "D_U",
+        table += [{by: b, **x} for x in r["scenarios"]]
+    df = pd.DataFrame(table)[[by, "scenario", "CTFI", "q_I", "q_A", "q_U", "D_U",
                               "energy_ratio", "latency_ratio", "within"]]
     pd.set_option("display.width", 200)
     pd.set_option("display.float_format", lambda x: f"{x:.3f}")
     print(df.to_string(index=False))
-    print(f"\nNG-SAC-M mean CTFI {np.mean([r['CTFI'] for r in base_rows]):.3f}")
+    fz = lambda v: f"  (frozen D11: {v:.3f})" if v is not None else ""
+    print(f"\nNG-SAC-M mean CTFI {np.mean([r['CTFI'] for r in base_rows]):.3f}{fz(base_frozen)}")
     for b, r in results.items():
-        print(f"beta {b:g}: mean CTFI {r['mean_CTFI']:.3f}  "
+        print(f"{by} {b:g}: mean CTFI {r['mean_CTFI']:.3f}{fz(r.get('mean_CTFI_frozen'))}  "
               f"{'within +' + format(args.tol, '.0%') if r['feasible'] else 'outside the margin'}")
-    print(f"Chosen beta for {args.method}: {chosen if chosen is not None else 'none (no beta within the margin)'}")
+    print(f"Chosen {by} for {args.method}: {chosen if chosen is not None else 'none (no beta within the margin)'}")
 
-    out = Path(args.out) if args.out else res_dir / f"beta_{args.method}.json"
+    out = Path(args.out) if args.out else default_out(args.method, tfile, res_dir)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
-        "method": args.method, "setting": cfg.get("setting", "base"), "chosen_beta": chosen, "seed": args.seed, "grid": list(betas),
+        "method": args.method, "setting": cfg.get("setting", "base"), "chosen_beta": chosen if by == "beta" else None,
+        **({"chosen_eta": chosen} if by == "eta" else {}), "grid_param": by,
+        "seed": seeds[0] if len(seeds) == 1 else None, "seeds": seeds, "seeds_used": used,
+        "prefer_tag": args.prefer_tag, "grid": list(betas),
         "missing": missing, "split": "validation", "theta_file": str(theta_path),
+        "theta_kind": "parity (D14)" if tfile.get("parity") else theta_kind,
+        "theta_note": ("revision selects on parity targets; frozen targets still reported (D16 note)"
+                       if tfile.get("parity") else None),
+        "baseline_mean_CTFI_frozen": base_frozen,
         "theta_methods": tfile.get("methods"), "theta_frozen": bool(tfile.get("frozen")),
         "baseline": args.baseline, "baseline_seeds": base_seeds,
         "baseline_tag": args.baseline_tag, "tol": args.tol,

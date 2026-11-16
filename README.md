@@ -338,6 +338,40 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   `shap_selection.json` and `ours` are unchanged. Command:
   `python -m experiments.shap_select --config configs/sev.yaml --candidates ctrl`. Runs go in
   `runs/ours_ctrl_b<β>_seed<s>`, and β uses the same grid and rule (`select_beta --method ours_ctrl`).
+- **D14 — parity targets as a sensitivity analysis** (Aya, Nov 16): parity targets added as a
+  sensitivity analysis; frozen targets remain primary. θ_k^parity = NG-SAC-M's overall MDR per
+  scenario on the validation split (per run, mean over runs per seed, mean over seeds 0-2), the same
+  for all three classes, saved in `results/sev/theta_parity.json`
+  (`python -m experiments.theta --config configs/sev.yaml --parity`). `experiments.analyze` reports
+  q_k, CTFI, the CTFI tests and the criteria under both sets (`theta` = frozen / parity). The frozen
+  D11 `theta.json` is unchanged and is the only target set used for κ, β and the primary results.
+- **D15 — action-aware SHAP correction `ours_act`** (Aya, Nov 16; revision after the Step 4
+  results; final comparison on the test2 split; g revised the same day before any training).
+  For late messages only: r_extra = −β κ w_k (1 − q_k)(1 + γ_k g), with the D4 class weights w_k and
+  q_k from the last 200 class-k messages per scenario against the **parity** targets
+  (`theta_parity.json`). g is action-aware and covers all 5 servers: for a message sent to server j,
+  g = max(0, (load_j − x̄_jk) / sd_jk), x̄_jk and sd_jk = mean and std of server j's load over π_0's
+  on-time class-k validation messages that were sent to server j; local processing gives g = 0.
+  γ_k = (sum of mean|Δ| over load_s1–s5) / (max mean|Δ| over all 16 features), from Step B's
+  `shap_selection.json`, so SHAP decides how strongly load counts per class. Own κ (D12 rule; active
+  pairs = pairs below the parity target). Ablations: `v1_act` (factor 1; isolates the SHAP term) and
+  `v2_act` (same structure, with γ_k |z| of one random non-server feature per class, not load_s* nor
+  msg_class, seed `act_reward.v2_seed` = 0; tests the SHAP selection), each with its own κ.
+  3-sigma outlier cap (Aya, Nov 16): g = min(3, max(0, z)) for ours_act / ours_act_lag and
+  min(3, |z|) for v2_act. v2_act's draw is kept as drawn (fixed seed; redrawing would be selection);
+  note: v2_act's Urgent feature (msg_complexity) is linked to lateness but not actionable.
+  Set-up: `python -m experiments.act_select --config configs/sev.yaml` → `results/sev/shap_selection_act.json`.
+- **D16 — `ours_act_lag`, Lagrangian strength** (Aya, Nov 16; revision after the Step 4 results; final
+  comparison on the test2 split). `ours_act` with a per-scenario β_s updated after each episode:
+  β_s ← clip(β_s + η(θ_U − D_U,window) − η max(0, E_ep/E_ref − 1.10), 0, 2), θ_U from the parity
+  targets, E_ref = NG-SAC-M mean energy per message per scenario (validation), β_s starts at 0.2,
+  κ = the `ours_act` κ. `--eta` sets η; `train_log.csv` gets beta_s, beta_s_next, D_U_window,
+  energy_ratio_ref per episode. Runs: `runs/ours_act_lag_eta<η>_seed<s>`. Note: the revision selects
+  on parity targets; frozen targets still reported (`select_beta` defaults to `theta_parity.json`
+  for ours_act, ours_act_lag, v1_act, v2_act; `--theta results/sev/theta_parity.json` for the static
+  penalty writes `beta_static_penalty_parity.json`; the frozen-target CTFI is printed and saved too).
+- **test2 split** (D15/D16): `evaluate --split test2` uses fresh evaluation seeds 200-229 (logs
+  `*_test2.parquet`, `eval_summary_test2.csv`) for the final comparison; the eval split (42-71) is unchanged.
 - **SHAP explainer** (Step 3a, ours). shap's DeepExplainer has no rule for `nn.LayerNorm` (our actor,
   [9] Sec. 5.2), and its values fail the additivity check. We use GradientExplainer (expected
   gradients) on the logit of the action taken; its values sum to the logit change within about

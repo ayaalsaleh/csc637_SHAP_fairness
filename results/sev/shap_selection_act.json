@@ -1,0 +1,338 @@
+{
+  "decision": "D15 (ours_act, v1_act, v2_act), D16 (ours_act_lag)",
+  "note": "revision after the Step 4 results; final comparison on the test2 split",
+  "setting": "sev",
+  "date": "2026-11-16",
+  "git_commit": "8483c0c",
+  "policy": "ngsac_m",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "split": "validation",
+  "sources": {
+    "shap": "C:\\csc637_SHAP_fairness\\results\\sev\\shap_selection.json",
+    "parity": "C:\\csc637_SHAP_fairness\\results\\sev\\theta_parity.json",
+    "theta": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json"
+  },
+  "theta_kind": "parity (D14)",
+  "theta": {
+    "Normal": {
+      "Informative": 0.7956,
+      "Alert": 0.7956,
+      "Urgent": 0.7956
+    },
+    "FluOutbreak": {
+      "Informative": 0.7393333333333333,
+      "Alert": 0.7393333333333333,
+      "Urgent": 0.7393333333333333
+    },
+    "COVIDWave": {
+      "Informative": 0.6669333333333333,
+      "Alert": 0.6669333333333333,
+      "Urgent": 0.6669333333333333
+    },
+    "MassCasualty": {
+      "Informative": 0.5837333333333333,
+      "Alert": 0.5837333333333333,
+      "Urgent": 0.5837333333333333
+    }
+  },
+  "D_k_pi0": {
+    "Normal": {
+      "Informative": 0.8375783730475224,
+      "Alert": 0.6600291202803257,
+      "Urgent": 0.5166512536745802
+    },
+    "FluOutbreak": {
+      "Informative": 0.8319823931183548,
+      "Alert": 0.659371340147955,
+      "Urgent": 0.49784017843123296
+    },
+    "COVIDWave": {
+      "Informative": 0.8214281081179139,
+      "Alert": 0.6515853016736067,
+      "Urgent": 0.487302477568284
+    },
+    "MassCasualty": {
+      "Informative": 0.8063745158967276,
+      "Alert": 0.6164531399538709,
+      "Urgent": 0.47331631041268096
+    }
+  },
+  "static_weights": {
+    "Informative": 0.25,
+    "Alert": 0.5,
+    "Urgent": 1.0
+  },
+  "revision": "Nov 16 (Aya, before training): z-scored action-aware g over all 5 servers, factor 1 + gamma_k g with gamma_k from Step B's SHAP |Delta|",
+  "g_rule": "ours_act: g = max(0, (load_s<j> - xbar_jk) / sd_jk) for a message sent to server j, xbar_jk, sd_jk over pi_0's on-time class-k validation messages sent to server j (seeds pooled, ddof 1); local (action 0) -> 0; 3-sigma outlier cap g <= 3. Factor 1 + gamma_k g",
+  "z_cap": 3.0,
+  "gamma_rule": "gamma_k = sum of mean|Delta_kf| over load_s1-load_s5 / max mean|Delta_kf| over all 16 features (shap_selection.json)",
+  "v2_act_rule": "factor 1 + gamma_k min(3, |x_f - xbar_kf| / sd_kf), f = random non-server feature, xbar_kf, sd_kf over pi_0's on-time class-k validation messages",
+  "v2_act_seed": 0,
+  "v2_act_pool": [
+    "host_battery",
+    "host_storage",
+    "host_connectivity",
+    "host_cpu",
+    "host_type",
+    "msg_complexity",
+    "msg_hss",
+    "net_avg_battery",
+    "net_weak_share",
+    "net_avg_utilization"
+  ],
+  "kappa": {
+    "ours_act": 2.9052098207631443,
+    "v1_act": 5.075102382549601,
+    "v2_act": 1.964899318062989,
+    "ours_act_lag": 2.9052098207631443
+  },
+  "kappa_detail": {
+    "ours_act": {
+      "kappa": 2.9052098207631443,
+      "mean_static": 0.7858402152732672,
+      "mean_unscaled": 0.2704934458285845,
+      "mean_S": 0.787506704795861,
+      "share_S_positive": 0.8103368284309177,
+      "n_late": 10777,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Alert",
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "MassCasualty|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    },
+    "v1_act": {
+      "kappa": 5.075102382549601,
+      "mean_static": 0.7858402152732672,
+      "mean_unscaled": 0.15484223884336323,
+      "mean_S": 0.0,
+      "share_S_positive": 0.0,
+      "n_late": 10777,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Alert",
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "MassCasualty|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    },
+    "v2_act": {
+      "kappa": 1.964899318062989,
+      "mean_static": 0.7858402152732672,
+      "mean_unscaled": 0.3999391765517807,
+      "mean_S": 1.3394074845927775,
+      "share_S_positive": 1.0,
+      "n_late": 10777,
+      "n_late_all": 18216,
+      "active_pairs": [
+        "COVIDWave|Alert",
+        "COVIDWave|Urgent",
+        "FluOutbreak|Alert",
+        "FluOutbreak|Urgent",
+        "MassCasualty|Urgent",
+        "Normal|Alert",
+        "Normal|Urgent"
+      ]
+    }
+  },
+  "factor_stats_late": {
+    "ours_act": {
+      "Informative": {
+        "mean": 1.5845822735627646,
+        "max": 2.69800990032856,
+        "share_above_1": 0.7840416305290546,
+        "n_late": 4612
+      },
+      "Alert": {
+        "mean": 1.8518401470702879,
+        "max": 4.045093293548011,
+        "share_above_1": 0.835012763670563,
+        "n_late": 7443
+      },
+      "Urgent": {
+        "mean": 1.7361919211709151,
+        "max": 3.7667283669703915,
+        "share_above_1": 0.7914299626683979,
+        "n_late": 6161
+      }
+    },
+    "v1_act": {
+      "Informative": {
+        "mean": 1.0,
+        "max": 1.0,
+        "share_above_1": 0.0,
+        "n_late": 4612
+      },
+      "Alert": {
+        "mean": 1.0,
+        "max": 1.0,
+        "share_above_1": 0.0,
+        "n_late": 7443
+      },
+      "Urgent": {
+        "mean": 1.0,
+        "max": 1.0,
+        "share_above_1": 0.0,
+        "n_late": 6161
+      }
+    },
+    "v2_act": {
+      "Informative": {
+        "mean": 1.5528059864198205,
+        "max": 1.8261856101246714,
+        "share_above_1": 1.0,
+        "n_late": 4612
+      },
+      "Alert": {
+        "mean": 1.9148038692526128,
+        "max": 2.770402510122197,
+        "share_above_1": 1.0,
+        "n_late": 7443
+      },
+      "Urgent": {
+        "mean": 2.657716655198566,
+        "max": 3.7667283669703915,
+        "share_above_1": 1.0,
+        "n_late": 6161
+      }
+    }
+  },
+  "kappa_rule": "D12 with the parity targets: mean w_k / mean w_k (1 - q_k)(1 + S_v) over pi_0's late validation messages in pairs with q_k < 1 (D15)",
+  "E_ref": {
+    "Normal": 1.1193626666666665,
+    "FluOutbreak": 1.1196386666666667,
+    "COVIDWave": 1.1279013333333334,
+    "MassCasualty": 1.1313373333333334
+  },
+  "E_ref_rule": "NG-SAC-M mean energy per message per scenario, validation, mean of the seed means (D16)",
+  "classes": {
+    "Informative": {
+      "gamma": 0.5660033001095199,
+      "gamma_load_sum": 0.23910277432017513,
+      "gamma_max_feature": "host_battery",
+      "gamma_max": 0.4224406010952753,
+      "server_stats": {
+        "load_s1": {
+          "mean": 0.5423839252610702,
+          "sd": 0.19987205804486335,
+          "n": 5635
+        },
+        "load_s2": {
+          "mean": 0.40306008373755997,
+          "sd": 0.16574470365125152,
+          "n": 6209
+        },
+        "load_s3": {
+          "mean": 0.19925692182410423,
+          "sd": 0.10256811114114417,
+          "n": 4912
+        },
+        "load_s4": {
+          "mean": 0.11965931509875014,
+          "sd": 0.09119931138930197,
+          "n": 3581
+        },
+        "load_s5": {
+          "mean": 0.059564720939846674,
+          "sd": 0.06773873179025859,
+          "n": 2037
+        }
+      },
+      "v2_act_feature": "net_weak_share",
+      "v2_act_stats": {
+        "mean": 0.48530169247108035,
+        "sd": 0.3324705200879949,
+        "n": 22672
+      }
+    },
+    "Alert": {
+      "gamma": 1.015031097849337,
+      "gamma_load_sum": 0.19916620162746335,
+      "gamma_max_feature": "host_battery",
+      "gamma_max": 0.19621684700051026,
+      "server_stats": {
+        "load_s1": {
+          "mean": 0.5392180345411843,
+          "sd": 0.19381262425927537,
+          "n": 4203
+        },
+        "load_s2": {
+          "mean": 0.3858987692327908,
+          "sd": 0.16026818173862337,
+          "n": 3872
+        },
+        "load_s3": {
+          "mean": 0.19738955823293172,
+          "sd": 0.10043703641513216,
+          "n": 2490
+        },
+        "load_s4": {
+          "mean": 0.09173505425732692,
+          "sd": 0.07837598175246017,
+          "n": 1706
+        },
+        "load_s5": {
+          "mean": 0.053038992252576786,
+          "sd": 0.062104748573015296,
+          "n": 872
+        }
+      },
+      "v2_act_feature": "msg_hss",
+      "v2_act_stats": {
+        "mean": 0.4926160751563061,
+        "sd": 0.11881656019928565,
+        "n": 13347
+      }
+    },
+    "Urgent": {
+      "gamma": 0.9222427889901305,
+      "gamma_load_sum": 0.15034934308783082,
+      "gamma_max_feature": "host_battery",
+      "gamma_max": 0.16302577247848757,
+      "server_stats": {
+        "load_s1": {
+          "mean": 0.5254265245372854,
+          "sd": 0.19459526763757828,
+          "n": 2032
+        },
+        "load_s2": {
+          "mean": 0.3772809751984576,
+          "sd": 0.15664593512402736,
+          "n": 1655
+        },
+        "load_s3": {
+          "mean": 0.18928220255653885,
+          "sd": 0.0982783689476885,
+          "n": 1017
+        },
+        "load_s4": {
+          "mean": 0.08267581603437099,
+          "sd": 0.07221371765707853,
+          "n": 583
+        },
+        "load_s5": {
+          "mean": 0.04721362365196364,
+          "sd": 0.05598244458733507,
+          "n": 323
+        }
+      },
+      "v2_act_feature": "msg_complexity",
+      "v2_act_stats": {
+        "mean": 0.37848282707637015,
+        "sd": 0.15673627445945357,
+        "n": 5765
+      }
+    }
+  }
+}

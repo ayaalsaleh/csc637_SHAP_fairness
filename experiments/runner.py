@@ -6,14 +6,19 @@ from env import HospitalEnv, load_config
 SCENARIOS = ("Normal", "FluOutbreak", "COVIDWave", "MassCasualty")
 EVAL_SEEDS = tuple(range(42, 72))  # 30 evaluation runs ([9] Sec. 5.2)
 VAL_SEEDS = tuple(range(100, 110))  # 10 validation runs, for beta selection only (plan section 13)
-SPLITS = {"eval": EVAL_SEEDS, "validation": VAL_SEEDS}
+# D15/D16 (Nov 16): fresh test set for the final comparison after the revision that followed the
+# Step 4 results on the eval split (42-71, unchanged)
+TEST2_SEEDS = tuple(range(200, 230))
+SPLITS = {"eval": EVAL_SEEDS, "validation": VAL_SEEDS, "test2": TEST2_SEEDS}
+SUFFIX = {"eval": "", "validation": "_val", "test2": "_test2"}
 
 
 def split_suffix(split):
-    """File-name suffix of a split (ours, Step 2f): "" for eval (unchanged names), "_val" for validation."""
+    """File-name suffix of a split (ours, Step 2f): "" for eval (unchanged names), "_val" for
+    validation, "_test2" for test2 (D15/D16)."""
     if split not in SPLITS:
         raise ValueError(f"unknown split {split!r}; use one of {list(SPLITS)}")
-    return "" if split == "eval" else "_val"
+    return SUFFIX[split]
 
 
 def log_name(run, scenario, split="eval", tag=None):

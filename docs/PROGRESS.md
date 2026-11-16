@@ -19,7 +19,8 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 3b | Step B: SHAP selection + plots | Code done (Nov 13, experiments/shap_select.py); run pending |
 | 3c | Step C: SHAP reward term, beta selection | Add-on code done (Nov 13); ours beta 0.2 and 0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending; ours_ctrl (D13) beta 0.05-0.5 trained (seed 0, 100 ep, Nov 14), validation eval + select_beta pending |
 | 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0, V1, V2, V3 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
-| 4 | Evaluation, statistics, tables and figures | |
+| 4 | Evaluation, statistics, tables and figures | Analysis script done (Nov 16, experiments/analyze.py); run blocked: v2_b0.5_seed2 missing |
+| 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); 100-episode validation screen (seeds 0, 1) pending (Aya) |
 | 5 | README and code folder for submission | |
 
 ## Entry template
@@ -32,6 +33,81 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-16: Step 4r (follow-up 2): D15 3-sigma outlier cap; v2_act draw kept
+- Aya's decisions: (1) 3-sigma outlier cap, g = min(3, max(0, z)) for ours_act and ours_act_lag, min(3, |z|) for v2_act; (2) v2_act's draw kept as is (fixed seed; redrawing would be selection), absolute z kept; D15 note: "v2_act's Urgent feature (msg_complexity) is linked to lateness but not actionable".
+- Changed: reward/act_reward.py (Z_CAP = 3 in act_part, docstring); experiments/act_select.py (z_cap and the cap in the recorded rules); tests/test_d15_act.py (test_z_cap_at_3; 15 tests); README.md, CLAUDE.md (D15 row).
+- Commands: `python -m experiments.act_select --config configs/sev.yaml` (overwrote results/sev/shap_selection_act.json); `python -m pytest -q` -> 111 passed, 1 skipped (81 s).
+- Results (results/sev/shap_selection_act.json): gamma_k unchanged (Informative 0.566, Alert 1.015, Urgent 0.922). Factor (1 + gamma_k g) over pi_0's late validation messages, mean / max (share > 1): ours_act Informative 1.585 / 2.698 (78 %), Alert 1.852 / 4.045 (84 %), Urgent 1.736 / 3.767 (79 %); v2_act Informative 1.553 / 1.826 (100 %), Alert 1.915 / 2.770 (100 %), Urgent 2.658 / 3.767 (100 %); max = 1 + 3 gamma_k where the cap binds. kappa: ours_act 2.905 (was 2.844), v1_act 5.075, v2_act 1.965 (was 1.946); ours_act_lag = 2.905. Same 10,777 late messages in 7 active pairs; E_ref unchanged.
+- Next: Aya runs the 100-episode validation screen (seeds 0, 1), then evaluate --split validation --tag screen100 and select_beta (commands in the previous entry's session message).
+
+### 2026-11-16: Step 4r (follow-up): D15 g revised (z-score, all servers, gamma_k); select_beta on parity targets
+- Aya's answers to the 3 questions (before any training): (1) the SHAP part must be substantive and cover all servers; (2) xbar = the second reading (only messages sent to that server), now with sd; (3) the revision selects on parity targets for all methods.
+- D15 revised: for a late message sent to server j, g = max(0, (load_j - xbar_jk) / sd_jk), xbar_jk, sd_jk = mean and std (ddof 1) of load_s<j> over pi_0's on-time class-k validation messages sent to server j (seeds 0-2 pooled); local: g = 0; factor (1 + gamma_k g), gamma_k = sum of mean|Delta| over load_s1-s5 / max mean|Delta| over all 16 features (shap_selection.json). v2_act: factor (1 + gamma_k |z|) of its random non-server feature (xbar, sd over on-time class-k messages; absolute z because a random feature has no known bad direction). v1_act unchanged (factor 1). sd = 0 or n < 2 gives g = 0 (did not occur: smallest n is 323, Urgent on server 5). F*_k / omega from shap_selection_ctrl.json are no longer used.
+- D16 note: revision selects on parity targets; frozen targets still reported.
+- Changed: reward/act_reward.py (act_part, zscore, docstring); experiments/act_select.py (gamma_of, stats_of, class_stats, factor_stats; reads shap_selection.json instead of the ctrl file); experiments/select_beta.py (theta_choice: theta_parity.json by default for ours_act, ours_act_lag, v1_act, v2_act, --theta otherwise as given; default_out: an earlier method scored on parity writes beta_<method>_parity.json, so beta_static_penalty.json stays; mean CTFI vs the frozen theta.json printed and saved as mean_CTFI_frozen / baseline_mean_CTFI_frozen); tests/test_d15_act.py (14 tests: loaded > free for every server j, gamma scaling, sd 0, class_stats on messages sent to j, theta defaults); README.md, CLAUDE.md (D15, D16 rows), config comments.
+- Commands: `python -m experiments.act_select --config configs/sev.yaml` (overwrote results/sev/shap_selection_act.json); `python -m experiments.select_beta --config configs/sev.yaml --method static_penalty --seeds 0 --prefer-tag screen100 --theta results/sev/theta_parity.json --out <temp>` (dry check, output in a temp folder); `python -m pytest -q` -> 110 passed, 1 skipped (232 s).
+- Results (results/sev/shap_selection_act.json):
+  - gamma_k: Informative 0.566 (load sum 0.2391 / max 0.4224 host_battery), Alert 1.015 (0.1992 / 0.1962 host_battery), Urgent 0.922 (0.1503 / 0.1630 host_battery).
+  - Factor (1 + gamma_k g) over all of pi_0's late validation messages, mean / max (share > 1): ours_act Informative 1.627 / 6.073 (78 %), Alert 1.886 / 8.878 (84 %), Urgent 1.776 / 8.884 (79 %); v2_act Informative 1.553 / 1.826 (100 %), Alert 1.915 / 2.770 (100 %), Urgent 2.686 / 4.647 (100 %); v1_act 1 everywhere.
+  - kappa: ours_act 2.844, v1_act 5.075, v2_act 1.946 (ours_act_lag = 2.844); same 10,777 late messages in 7 active pairs. E_ref unchanged.
+  - Static penalty (seed 0 screens) on parity targets, mean CTFI parity (frozen): NG-SAC-M 0.702 (0.853); b0.05 0.735 (0.878), b0.1 0.730 (0.870), b0.2 0.783 (0.905), b0.5 0.986 (0.974, outside the margin); chosen 0.2, as before.
+- Problems / questions for Aya:
+  - The max factor of ours_act is about 9 (z up to about 8.6 on the less used servers 4 and 5, whose sd is small: 0.056-0.091). It is not capped. Mean factor 1.6-1.9.
+  - v2_act's factor is on average as large as or larger than ours_act's (Urgent 2.69 vs 1.78): late Urgent messages have much higher msg_complexity than on-time ones, so the "random" feature (msg_complexity for Urgent) is itself associated with lateness. Kappa equalizes the mean strength, but the feature's information is not random for Urgent.
+- Next: Aya runs the 100-episode validation screen (seeds 0, 1); then evaluate --split validation --tag screen100 and select_beta (parity by default for the revision methods; static penalty with --theta results/sev/theta_parity.json).
+
+### 2026-11-16: Step 4r: method revision D15 (ours_act, v1_act, v2_act), D16 (ours_act_lag), test2 split
+- Revision after the Step 4 results; final comparison on the test2 split. No training.
+- Decision D15 (Aya, Nov 16): ours_act, r_extra = -beta kappa w_k (1 - q_k)(1 + sum_f omega_kf g_f) for late messages; w_k = D4 weights; q_k from the last 200 class-k messages per scenario vs the parity targets (theta_parity.json); F*_k, omega, xbar from shap_selection_ctrl.json; g_f = max(0, load_s<j> - xbar_kf) only if server j was chosen, 0 otherwise and for local processing. Ablations v1_act (factor 1) and v2_act (one random non-server feature per class, |x - xbar|). Own kappa each (D12 rule, active pairs = below parity).
+- Decision D16 (Aya, Nov 16): ours_act_lag = ours_act with beta_s per scenario, after each episode beta_s <- clip(beta_s + eta (theta_U - D_U_window) - eta max(0, E_ep / E_ref - 1.10), 0, 2); start 0.2; kappa = ours_act kappa.
+- Changed: reward/act_reward.py (new): ActReward (ours_act, v1_act, v2_act), LagActReward (ours_act_lag), act_part (vectorised, used for kappa too), draw_v2_act.
+- Changed: reward/__init__.py: the 4 add-ons registered; make_addon takes eta (ours_act_lag only).
+- Changed: experiments/act_select.py (new): builds results/sev/shap_selection_act.json (F*, omega, xbar from ctrl; parity theta; v2_act features; kappa; E_ref) from existing files, no SHAP run.
+- Changed: experiments/train.py: 4 methods, --eta, run name <method>_eta<eta>_seed<s> for ours_act_lag, per-episode beta_s update, train_log.csv columns beta_s, beta_s_next, D_U_window, energy_ratio_ref; eta in meta.json.
+- Changed: experiments/runner.py: split test2 = seeds 200-229, suffix _test2 (eval 42-71 and validation 100-109 unchanged). experiments/evaluate.py: --split test2, eta-named runs, eta column in logs.
+- Changed: experiments/select_beta.py: --seeds (mean of seed means per grid point; missing seeds reported), --etas (ours_act_lag), --prefer-tag (e.g. screen100 logs first). Old behaviour unchanged without these flags.
+- Changed: configs/sev.yaml, default.yaml, sev_both.yaml: new act_reward section (sev_both mirrored so test_step2h's sev == sev_both check holds; not used there). tests/test_d15_act.py (new, 11 tests, incl. loaded chosen server > free server). README.md section 5 and CLAUDE.md table: D15, D16.
+- Commands: `python -m experiments.act_select --config configs/sev.yaml` (seconds); `python -m pytest -q` -> 107 passed, 1 skipped (143 s).
+- Results (results/sev/shap_selection_act.json): kappa ours_act 5.028, v1_act 5.075, v2_act 4.002 (ours_act_lag = 5.028); 10,777 of 18,216 late pi_0 validation messages in 7 active pairs (Normal, Flu, COVID: Alert and Urgent; MassCasualty: Urgent). v2_act features (seed 0): Informative net_weak_share, Alert msg_hss, Urgent msg_complexity. E_ref: Normal 1.1194, Flu 1.1196, COVID 1.1279, MassCasualty 1.1313. env/, fairness/, theta.json, theta_parity.json unchanged (git diff empty).
+- Problems / questions for Aya:
+  - The SHAP part is small on pi_0's late messages: mean S = 0.0106; S > 0 for 35 % (Informative), 22 % (Alert), 17 % (Urgent); when S > 0 its mean is about 0.055, max 0.19. So the factor (1 + S) is between 1.00 and 1.19, and ours_act and v1_act have almost the same kappa (5.03 vs 5.08). Choosing servers 4 and 5 never adds anything for Alert and Urgent (load_s4/s5 are not in F*). ours_act vs v1_act may be hard to separate.
+  - xbar for g_f: the mean of load_s<j> over ALL on-time class-k messages of pi_0 (the ctrl-file xbar), as worded. An alternative is the mean only over on-time messages that pi_0 sent to server j; not implemented.
+  - select_beta still uses the frozen theta.json for CTFI by default (D14: beta uses the frozen targets). The term itself switches on the parity targets. A parity-based selection can be run with --theta results/sev/theta_parity.json --out ... as a check. Please confirm which one decides.
+  - static_penalty b0.05, 0.1, 0.2, 0.5 have only seed-0 screens; with --seeds 0 1 the new b0.3/b0.4 points would average 2 seeds (the script prints a note). For a like-for-like comparison use --seeds 0.
+- Next: Aya runs the 100-episode validation screen (seeds 0, 1), evaluates with --split validation --tag screen100, then runs select_beta for ours_act, ours_act_lag (--etas), static_penalty.
+
+### 2026-11-16: Step 4 (follow-up 2): D14 parity targets (sensitivity analysis)
+- Decision D14 (Aya, Nov 16): parity targets added as a sensitivity analysis; frozen targets remain primary. theta_k^parity = NG-SAC-M overall MDR per scenario, validation split, mean of the 3 seed means, the same for all three classes.
+- Changed: experiments/theta.py: `--parity` (compute_parity) writes results/sev/theta_parity.json with provenance; it never writes theta.json and needs --force to overwrite.
+- Changed: experiments/analyze.py: q_k, CTFI (from mean D_k, primary form) and CTFI_run under both target sets. New "theta" column (frozen / parity) in summary.csv (one row per set; theta-independent metrics equal in both), tests.csv (parity rows = CTFI tests only; Holm groups include the set, so the primary p-values do not change) and criteria.csv (only the CTFI criterion differs). New figure figures/ctfi_frozen_vs_parity.png. Stops if theta_parity.json is missing.
+- Changed: tests/test_analyze.py: 4 new tests (parity = NG-SAC-M validation MDR, parity rows + primary Holm unchanged, missing parity file stops, --parity CLI keeps theta.json); 14 tests in the file. README.md: D14 under decisions.
+- Commands: `python -m experiments.theta --config configs/sev.yaml --parity` (the first call wrote the file, then hit a print bug; fixed, rerun with `--force`); `python -m pytest -q` -> 96 passed, 1 skipped (307 s).
+- Results: results/sev/theta_parity.json: Normal 0.796, FluOutbreak 0.739, COVIDWave 0.667, MassCasualty 0.584 (all classes). theta.json and theta_eval.json are unchanged (git diff empty). experiments.analyze was not run: v2_b0.5_seed2 is still missing.
+- Changed (later, Aya's request): CLAUDE.md: D14 row added to the decision table.
+- Next: Aya trains and evaluates v2_b0.5_seed2, then runs `python -m experiments.analyze --config configs/sev.yaml`.
+
+### 2026-11-16: Step 4 (follow-up): CTFI from mean D_k as primary; beta-screen points restored
+- Aya's answers: criteria use p_holm (per family, metric and scenario), and p_holm_family stays in tests.csv as the stricter check; the rules' run-level tests stay marked "run (1 seed)"; CTFI from mean D_k is the primary CTFI.
+- Changed: experiments/analyze.py: q_k and CTFI (primary) are now computed from each seed's mean D_k (30 runs), then mean +- std over seeds, the same form as theta and beta selection. The per-run forms are kept as q_k_run and CTFI_run (secondary). Run-level CTFI tests use CTFI_run (new column "column" in tests.csv). Screen points try the screen100-tagged logs first and keep the record check; screen_points.csv has a "log" column.
+- Changed: tests/test_analyze.py: 3 new tests (CTFI from means, run-level CTFI column, tagged screen logs first); 10 tests in the file.
+- New logs (validation, nothing overwritten): results/sev/logs/static_penalty_b0.2_seed0_screen100_<scenario>_val.parquet (the 100-episode logs from git commit e1bf1c9, via `git show HEAD:<path> > <new name>`); results/sev/logs/ours_b0.1_seed0_screen100_<scenario>_val.parquet and results/sev/runs/ours_b0.1_seed0_screen100/eval_summary_screen100_val.csv.
+- Commands: `python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ours_b0.1_seed0_screen100 --split validation --tag screen100` (36 s): Normal D_U 0.551, energy 1.196, the same as beta_ours.json; `python -m pytest -q` -> 92 passed, 1 skipped (148 s).
+- Results: all 12 beta-screen points (static_penalty, ours, ours_ctrl x 4 betas) now load and match their beta_<method>.json records. The 300-episode validation logs of ours_b0.1_seed0 and static_penalty_b0.2_seed0 are unchanged. experiments.analyze was not run again: v2_b0.5_seed2 is still missing.
+- Next: Aya trains and evaluates v2_b0.5_seed2, then runs `python -m experiments.analyze --config configs/sev.yaml`.
+
+### 2026-11-16: Step 4: analysis script (sev, test split); stopped on a missing run
+- Changed: experiments/analyze.py (new): input check (run folders, 300 episodes, eval logs with seeds 42-71), per-run D_k, q_k, CTFI (frozen validation theta), inversions, MDR, MDR_urg, latency, energy, device and patient guardrails (plan section 4); mean +- std over seed means; ratios vs NG-SAC-M; Welch on seed means (primary) and runs (secondary); Holm per family (a) vs NG-SAC-M, (b) ours_ctrl vs static penalty / ours, (c) ours_ctrl vs V1-V3; criteria table; 4 figures. Outputs to results/sev/analysis/.
+- Changed: tests/test_analyze.py (new, 7 tests): Holm, Welch edge cases, guardrails, input check, stop on missing input, end to end, screen-log check.
+- Changed: docs/PROGRESS.md: Step 4 row in the overview table (script done, run blocked).
+- Commands: `python -m experiments.analyze --config configs/sev.yaml` -> stopped (exit 1), nothing computed; `python -m pytest -q` -> 89 passed, 1 skipped (53 s).
+- Results: none. Missing input: results/sev/runs/v2_b0.5_seed2/ (no folder) and its 4 eval logs results/sev/logs/v2_b0.5_seed2_{Normal,FluOutbreak,COVIDWave,MassCasualty}.parquet. Every other run of the 9 methods passed the check (300 episodes, 30 eval seeds 42-71 per log).
+- Problems / questions for Aya:
+  - Holm family size: p_holm corrects within (level, family, metric, scenario), e.g. 8 comparisons for family (a), D_U, Normal. tests.csv also has p_holm_family (Holm over every test of a family at that level), which is much stricter. criteria.csv uses p_holm. Please confirm.
+  - The rules have one seed, so they have no seed-level test; their criteria rows use the run-level test (test_level "run (1 seed)").
+  - CTFI in summary.csv is per run, then averaged (plan section 14). select_beta used the CTFI of the mean D_k, so the numbers differ. summary.csv also has that form as CTFI_means.
+  - Beta-screen points (scatter): ours_b0.1_seed0 and static_penalty_b0.2_seed0 validation logs no longer match beta_ours.json / beta_static_penalty.json. They were overwritten by validation evaluations of the 300-episode models (Nov 14 23:37 and 12:01), so the script leaves these 2 screen points out. The 100-episode static_penalty_b0.2 validation logs are still in git HEAD (the working copies are modified); the 100-episode ours b0.1 logs are gone (untracked). The ours_b0.1_seed0_screen100 model could be re-evaluated with a tag if the point is needed.
+- Next: train and evaluate v2_b0.5_seed2 (`python -m experiments.train --config configs/sev.yaml --method v2 --beta 0.5 --seed 2 --episodes 300 --device cuda`, then `python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/v2_b0.5_seed2`), then rerun `python -m experiments.analyze --config configs/sev.yaml`.
 
 ### 2026-11-15: Step 3d: V2 and V3 beta 0.5 seed 0 to 300 episodes (sev, GPU)
 - Changed: no code, no packages. New results/sev/runs/v2_b0.5_seed0/ and results/sev/runs/v3_b0.5_seed0/ (300 episodes each, snapshots model_ep50..300.pt, model.pt, ckpt.pt, meta.json).
