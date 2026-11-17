@@ -21,6 +21,7 @@ Run:
   python -m experiments.select_beta --config configs/sev.yaml --method ours_ctrl   (D13)
   python -m experiments.select_beta --config configs/sev.yaml --method ours_act --betas 0.2 0.5 1.0 --seeds 0 1 --prefer-tag screen100
   python -m experiments.select_beta --config configs/sev.yaml --method ours_act_lag --etas 0.05 0.2 --seeds 0 1 --prefer-tag screen100
+  python -m experiments.select_beta --config configs/sev.yaml --method ours_act_q_con --betas 0.2 0.5 --etas 0.1 --seeds 0 1 --prefer-tag screen100
 Saves <results>/beta_<method>.json (results/ or results/sev/) and prints a table.
 
 D15/D16 additions (Nov 16): --seeds averages each grid point over several training seeds (mean of
@@ -31,6 +32,9 @@ reported. Default --theta: theta_parity.json for ours_act, ours_act_lag, v1_act,
 theta.json for the earlier methods; pass --theta results/sev/theta_parity.json to score them on
 parity too (output then beta_<method>_parity.json, so the D11 record is kept). Whenever the targets
 are not theta.json, the mean CTFI against the frozen theta.json is reported as well.
+D19 (Nov 17): for ours_act_q_con (fixed beta AND an eta for lambda_s) --betas and --etas together
+give a beta x eta grid (runs <method>_b<beta>_eta<eta>_seed<s>), same rule; ties -> smaller beta,
+then smaller eta. The output records chosen_beta and chosen_eta.
 --prefer-tag uses <run>_<tag>_<scenario>_val.parquet where it exists (e.g. screen100, so a later
 300-episode validation evaluation does not replace a screen point), else the untagged log.
 """
@@ -45,12 +49,18 @@ from env import load_config
 from env.config import results_dir
 from experiments.runner import SCENARIOS, log_name
 from experiments.theta import find_logs
-from experiments.train import run_name
+from experiments.train import BETA_ETA_METHODS, run_name
 from fairness.metrics import CLASSES, ctfi, summarize
 
 KEYS = ("D_I", "D_A", "D_U", "energy", "latency")
 # D16 note (Nov 16): the revision selects on the parity targets; frozen targets still reported
-REVISION_METHODS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q")   # + D18
+REVISION_METHODS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q",
+                    "ours_act_q_con")                                       # + D18, D19
+
+
+def fmt(v):
+    """Grid value as text: 0.2, or 'b0.2_eta0.1' for a (beta, eta) point (D19)."""
+    return f"b{v[0]:g}_eta{v[1]:g}" if isinstance(v, tuple) else f"{v:g}"
 
 
 def theta_choice(method, theta_arg, res_dir):
@@ -107,7 +117,12 @@ def grid_point_means(method, value, seeds, logdir, by="beta", prefer_tag=None):
     seeds used, tag used per seed)."""
     per_seed, used, tags = [], [], {}
     for s in seeds:
-        name = run_name(method, s, None, value) if by == "eta" else run_name(method, s, value)
+        if by == "beta_eta":                                   # D19: value = (beta, eta)
+            name = run_name(method, s, value[0], value[1])
+        elif by == "eta":
+            name = run_name(method, s, None, value)
+        else:
+            name = run_name(method, s, value)
         m, t = None, None
         if prefer_tag:
             m, t = scenario_means(name, logdir, prefer_tag), prefer_tag
@@ -198,9 +213,14 @@ def main(argv=None, logdir=None):
         raise SystemExit(f"missing validation logs for NG-SAC-M ({args.baseline}"
                          f"{'_' + args.baseline_tag if args.baseline_tag else ''}) in {logdir}")
     seeds = args.seeds or [args.seed]
-    by = "eta" if args.etas else "beta"
-    if by == "eta":
-        betas = args.etas
+    if args.method in BETA_ETA_METHODS:                     # D19: beta x eta grid
+        if not args.betas or not args.etas:
+            ap.error(f"{args.method} needs both --betas and --etas (D19)")
+        by, betas = "beta_eta", [(b, e) for b in args.betas for e in args.etas]
+    else:
+        by = "eta" if args.etas else "beta"
+        if by == "eta":
+            betas = args.etas
     candidates, missing, used = {}, [], {}
     for b in betas:
         m, s_used, tags = grid_point_means(args.method, b, seeds, logdir, by, args.prefer_tag)
@@ -208,11 +228,11 @@ def main(argv=None, logdir=None):
             missing.append(b)
         else:
             candidates[b] = m
-            used[f"{b:g}"] = {"seeds": s_used, "tag": tags}
+            used[fmt(b)] = {"seeds": s_used, "tag": tags}
             if len(s_used) < len(seeds):
-                print(f"Note: {by} {b:g} has validation logs for seeds {s_used} only (asked {seeds})")
+                print(f"Note: {by} {fmt(b)} has validation logs for seeds {s_used} only (asked {seeds})")
     if missing:
-        print(f"Not run yet (no validation logs), left out: {by} {missing}")
+        print(f"Not run yet (no validation logs), left out: {by} {[fmt(b) for b in missing]}")
     if not candidates:
         raise SystemExit(f"no {by} run has validation logs yet")
     chosen, results = select(candidates, base, theta, args.tol)
@@ -227,7 +247,7 @@ def main(argv=None, logdir=None):
     base_rows = evaluate_candidate(base, base, theta, args.tol)
     table = [{by: "ngsac_m", **r} for r in base_rows]
     for b, r in results.items():
-        table += [{by: b, **x} for x in r["scenarios"]]
+        table += [{by: fmt(b), **x} for x in r["scenarios"]]
     df = pd.DataFrame(table)[[by, "scenario", "CTFI", "q_I", "q_A", "q_U", "D_U",
                               "energy_ratio", "latency_ratio", "within"]]
     pd.set_option("display.width", 200)
@@ -236,18 +256,20 @@ def main(argv=None, logdir=None):
     fz = lambda v: f"  (frozen D11: {v:.3f})" if v is not None else ""
     print(f"\nNG-SAC-M mean CTFI {np.mean([r['CTFI'] for r in base_rows]):.3f}{fz(base_frozen)}")
     for b, r in results.items():
-        print(f"{by} {b:g}: mean CTFI {r['mean_CTFI']:.3f}{fz(r.get('mean_CTFI_frozen'))}  "
+        print(f"{by} {fmt(b)}: mean CTFI {r['mean_CTFI']:.3f}{fz(r.get('mean_CTFI_frozen'))}  "
               f"{'within +' + format(args.tol, '.0%') if r['feasible'] else 'outside the margin'}")
-    print(f"Chosen {by} for {args.method}: {chosen if chosen is not None else 'none (no beta within the margin)'}")
+    print(f"Chosen {by} for {args.method}: {fmt(chosen) if chosen is not None else 'none (no beta within the margin)'}")
 
     out = Path(args.out) if args.out else default_out(args.method, tfile, res_dir)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
-        "method": args.method, "setting": cfg.get("setting", "base"), "chosen_beta": chosen if by == "beta" else None,
-        **({"chosen_eta": chosen} if by == "eta" else {}), "grid_param": by,
+        "method": args.method, "setting": cfg.get("setting", "base"), "chosen_beta": (chosen if by == "beta" else
+                        chosen[0] if by == "beta_eta" and chosen else None),
+        **({"chosen_eta": chosen} if by == "eta" else {}),
+        **({"chosen_eta": chosen[1] if chosen else None} if by == "beta_eta" else {}), "grid_param": by,
         "seed": seeds[0] if len(seeds) == 1 else None, "seeds": seeds, "seeds_used": used,
-        "prefer_tag": args.prefer_tag, "grid": list(betas),
-        "missing": missing, "split": "validation", "theta_file": str(theta_path),
+        "prefer_tag": args.prefer_tag, "grid": [list(b) if isinstance(b, tuple) else b for b in betas],
+        "missing": [list(b) if isinstance(b, tuple) else b for b in missing], "split": "validation", "theta_file": str(theta_path),
         "theta_kind": "parity (D14)" if tfile.get("parity") else theta_kind,
         "theta_note": ("revision selects on parity targets; frozen targets still reported (D16 note)"
                        if tfile.get("parity") else None),
@@ -258,7 +280,7 @@ def main(argv=None, logdir=None):
         "rule": "highest mean CTFI over scenarios with energy and latency <= (1 + tol) x NG-SAC-M "
                 "in every scenario, validation seeds 100-109; ties -> smaller beta (plan section 13)",
         "baseline_scenarios": base_rows,
-        "results": {f"{b:g}": r for b, r in results.items()}}, indent=2))
+        "results": {fmt(b): r for b, r in results.items()}}, indent=2))
     print(f"Saved {out}")
     return chosen, results
 

@@ -258,7 +258,7 @@ env/
   servers.py                10-step load window, latency, energy, Nash potential (Eqs. 5-6)
   hospital_env.py           the Gymnasium environment (16-feature state, actions 0..5, reward Eqs. 10-11)
 agents/rules.py             No Offloading, priority rule (+ EarliestFinish, diagnostic only)
-agents/ngsac_m.py           NG-SAC-M (+ networks.py, buffer.py); n_state 16 (19 for ours_act_q, D18)
+agents/ngsac_m.py           NG-SAC-M (+ networks.py, buffer.py); n_state 16 (19 for ours_act_q, ours_act_q_con; D18, D19)
 agents/q_obs.py             D18: shortfall observation q_I, q_A, q_U (tracker + evaluation wrapper)
 reward/                     reward add-ons: static_penalty.py (D4), shap_reward.py (F_SHAP = ours, V1-V3; D12)
 fairness/metrics.py         D_k, q_k, CTFI, inversions, MDR, server-load Jain
@@ -391,6 +391,19 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   what it can know at deployment); the reward's window is unchanged (runs across episodes, as in
   ours_act). Evaluation logs of ours_act_q also store obs_q_I/A/U (the q the agent saw).
   Code: `agents/q_obs.py`; runs `runs/ours_act_q_b<β>_seed<s>`.
+- **D19 — `ours_act_q_con`, fairness-aware agent with a direct energy constraint** (Aya, Nov 17;
+  motivated by the diagnostic bounds: within-budget optimal routing reaches 74-91 % Urgent by
+  spending energy on Urgent and saving it on the other classes). Same as `ours_act_q` (19 inputs,
+  action-aware SHAP term, class weights, parity switch, same κ as ours_act) at a fixed β, plus a
+  class-weighted energy cost (reason: gap diagnostic; within-budget routing saves energy on
+  Informative/Alert and spends it on Urgent, so a uniform cost would also suppress Urgent; revised
+  Nov 17 before any D19 run): r_extra_E = −λ_s · c_k · e_msg / E_ref_s on every message, c_k = 1.25 − w_k
+  (Informative 1.0, Alert 0.75, Urgent 0.25; w_k = D4 weights), E_ref_s = NG-SAC-M mean energy
+  per message in scenario s (validation, as in D16). λ_s adapts per scenario after each episode by
+  dual ascent on the total (unweighted) energy: λ_s ← clip(λ_s + η (E_ep_s / E_ref_s − 1.10), 0, 5), start 0; logged per episode in
+  train_log.csv (lambda_s, lambda_s_next, energy_ratio_ref, addon_energy). Code:
+  `reward/act_reward.ConActReward`; runs `runs/ours_act_q_con_b<β>_eta<η>_seed<s>`;
+  `select_beta --betas ... --etas ...` searches the β × η grid (parity targets, same rule).
 - **Diagnostic bounds** (ours, Nov 16; diagnostic only, never used for a choice): `experiments/bounds.py`
   fixes the message stream and host trajectory of a reference test2 run (default NG-SAC-M seed 0)
   and reports (a) the MILP optimum of on-time Urgent (HiGHS, 60 s per shift; unconstrained and with
