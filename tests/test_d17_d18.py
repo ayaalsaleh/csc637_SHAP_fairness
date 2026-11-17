@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from agents.ngsac_m import NGSACM
-from agents.q_obs import QObsPolicy, ShortfallTracker
+from agents.q_obs import QOBS_METHODS, QObsPolicy, ShortfallTracker
 from agents.rules import BASELINES, EarliestFinish
 from env import HospitalEnv
 from env.config import CLASSES
@@ -105,7 +105,7 @@ def test_input_sizes_ngsac_16_ours_act_q_19(tiny_cfg):              # noqa: F811
     (critics +1 for Phi, [9] Sec. 4.3)."""
     for m, kw in train.METHODS.items():
         a = NGSACM(tiny_cfg, **kw)
-        n = 19 if m == "ours_act_q" else 16
+        n = 19 if m in QOBS_METHODS else 16
         assert (first_in(a.actor), first_in(a.mig), a.buffer.s.shape[1], a.buffer.s_mig.shape[1]) == (n,) * 4, m
         assert first_in(a.q1) == first_in(a.q2_t) == n + 1, m
     assert first_in(NGSACM(tiny_cfg).actor) == 16

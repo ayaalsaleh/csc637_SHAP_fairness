@@ -23,6 +23,8 @@ Run:
                                                                      # D15 / D16 (need shap_selection_act.json)
   python -m experiments.train --config configs/sev.yaml --method ours_act_q --beta 0.5 --seed 0 --episodes 100
                                                                      # D18: 19 inputs (agents/q_obs.py)
+  python -m experiments.train --config configs/sev.yaml --method ours_act_q_con --beta 0.2 --eta 0.1 --seed 0 --episodes 100
+                                                                     # D19: + energy cost, dual-ascent lambda_s
 Outputs in <results>/runs/<method>_seed<seed>/ (<results> = results/ for the base setting,
 results/sev/ for configs/sev.yaml):
   train_log.csv  one row per episode     model.pt  final weights
@@ -64,13 +66,21 @@ METHODS = {"ngsac_m": dict(use_migration=True),
            "v1_act": dict(use_migration=True), "v2_act": dict(use_migration=True),
            # D18 (Nov 16): ours_act + 3 observation inputs q_I, q_A, q_U (agents/q_obs.py), 16 -> 19
            # inputs for this method only; every other method keeps the 16 env features
-           "ours_act_q": dict(use_migration=True, n_state=16 + N_Q)}
+           "ours_act_q": dict(use_migration=True, n_state=16 + N_Q),
+           # D19 (Nov 17): ours_act_q + energy cost -lambda_s e_msg / E_ref_s, lambda_s by dual ascent
+           # (reward/act_reward.ConActReward); same 19 inputs as ours_act_q
+           "ours_act_q_con": dict(use_migration=True, n_state=16 + N_Q)}
+# D19: methods with a fixed beta AND an eta (step size of lambda_s); runs <method>_b<beta>_eta<eta>_seed<s>
+BETA_ETA_METHODS = ("ours_act_q_con",)
 
 
 def run_name(method, seed, beta=None, eta=None):
     """Run folder name: <method>_seed<s>, or <method>_b<beta>_seed<s> for methods with a beta.
     D16: ours_act_lag runs are named by eta, <method>_eta<eta>_seed<s> (beta is only the start
-    value of beta_s, 0.2; a different start adds _b<beta>)."""
+    value of beta_s, 0.2; a different start adds _b<beta>).
+    D19: ours_act_q_con has both a fixed beta and an eta: <method>_b<beta>_eta<eta>_seed<s>."""
+    if method in BETA_ETA_METHODS and beta is not None and eta is not None:
+        return f"{method}_b{beta:g}_eta{eta:g}_seed{seed}"
     if eta is not None:
         b = "" if beta is None or abs(beta - 0.2) < 1e-12 else f"_b{beta:g}"
         return f"{method}_eta{eta:g}{b}_seed{seed}"
@@ -128,8 +138,10 @@ def main(argv=None, cfg=None):
                     help="add-on weight (static_penalty: beta_s, default config static_penalty.beta; "
                          "ours/v1-v3: beta, default config shap_reward.beta)")
     ap.add_argument("--eta", type=float, default=None,
-                    help="ours_act_lag only (D16): step size of the per-scenario beta_s update "
-                         "(default config act_reward.eta); --beta is then the start value (0.2)")
+                    help="ours_act_lag (D16): step size of the per-scenario beta_s update "
+                         "(default config act_reward.eta); --beta is then the start value (0.2). "
+                         "ours_act_q_con (D19): step size of lambda_s (default act_reward.con_eta); "
+                         "--beta stays fixed")
     ap.add_argument("--out", default=None)
     ap.add_argument("--config", default=None,
                     help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
@@ -147,7 +159,7 @@ def main(argv=None, cfg=None):
     if args.method not in ADDONS and args.beta is not None:
         ap.error(f"--beta has no effect for {args.method}")
     if args.eta is not None and args.method not in TAKES_ETA:
-        ap.error(f"--eta is only for {TAKES_ETA} (D16)")
+        ap.error(f"--eta is only for {TAKES_ETA} (D16, D19)")
     addon = make_addon(args.method, cfg, args.beta, args.eta)   # None for ngsac_m: reward unchanged
     beta = getattr(addon, "beta", None)
     eta = getattr(addon, "eta", None)                            # D16 only
@@ -239,7 +251,8 @@ def main(argv=None, cfg=None):
         for k in CLASSES:
             row[f"D_{k[0]}"] = on_time[cls == k].mean() if (cls == k).any() else np.nan
         # D16: per-scenario beta_s update after the episode; log beta_s (used in this episode),
-        # beta_s_next, D_U_window and E_ep / E_ref
+        # beta_s_next, D_U_window and E_ep / E_ref. D19: lambda_s (used), lambda_s_next,
+        # E_ep / E_ref and addon_energy (sum of the energy-cost terms, part of addon)
         if hasattr(addon, "end_episode"):
             row.update(addon.end_episode(scenario, row["energy"]))
         # always write the loss columns (NaN in warm-up-only episodes), so the CSV header
@@ -249,6 +262,9 @@ def main(argv=None, cfg=None):
         import pandas as pd
         pd.DataFrame([row]).to_csv(log_path, mode="a", header=not log_path.exists(), index=False)
         lag = f"  beta_s {row['beta_s']:.3f}->{row['beta_s_next']:.3f}" if "beta_s" in row else ""
+        if "lambda_s" in row:                                     # D19
+            lag = (f"  E/E_ref {row['energy_ratio_ref']:.3f}  lambda_s "
+                   f"{row['lambda_s']:.3f}->{row['lambda_s_next']:.3f}")
         print(f"ep {ep:3d} {scenario:<12s} return {ep_ret:7.1f}  MDR {row['MDR']:.3f}  "
               f"D_U {row['D_U']:.3f}  off {row['offload_pct']:5.1f}%  migr {row['migrations']:3d}  "
               f"{row['seconds']:.0f}s{lag}", flush=True)
@@ -261,7 +277,7 @@ def main(argv=None, cfg=None):
             (out / "meta.json").write_text(json.dumps({
                 "method": args.method, "seed": args.seed, "beta": beta,
                 **({"eta": eta} if eta is not None else {}), "episodes_done": ep + 1,
-                "n_state": agent.n_state,                       # D18: 19 for ours_act_q, else 16
+                "n_state": agent.n_state,                       # D18/D19: 19 for ours_act_q(_con), else 16
                 "episodes_total": episodes, "total_steps": total_steps, **info,
                 "train_rng": rng.bit_generator.state,       # warm-up action RNG, for --resume
                 # Step C (ours): the add-on's running q_k windows and kappa, for --resume / provenance

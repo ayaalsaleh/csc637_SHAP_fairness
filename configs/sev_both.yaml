@@ -161,3 +161,7 @@ act_reward:                 # D15 ours_act / v1_act / v2_act, D16 ours_act_lag (
   lag_beta0: 0.2            # start value of beta_s per scenario                                         D16
   lag_beta_max: 2.0         # beta_s clipped to [0, 2]                                                   D16
   lag_energy_tol: 0.10      # energy margin: penalise E_ep / E_ref above 1.10                            D16
+  con_eta: 0.1              # ours_act_q_con step size of lambda_s, override with --eta                 D19
+  con_lambda0: 0.0          # start value of lambda_s per scenario                                       D19
+  con_lambda_max: 5.0       # lambda_s clipped to [0, 5]                                                 D19
+  con_energy_tol: 0.10      # energy budget: lambda_s rises while E_ep / E_ref > 1.10                    D19

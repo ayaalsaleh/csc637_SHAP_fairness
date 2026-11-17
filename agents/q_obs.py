@@ -22,7 +22,7 @@ import numpy as np
 from env.config import CLASSES
 
 N_Q = len(CLASSES)                 # 3 extra inputs: q_I, q_A, q_U (D18)
-QOBS_METHODS = ("ours_act_q",)     # methods whose observation is 16 + 3 (D18)
+QOBS_METHODS = ("ours_act_q", "ours_act_q_con")   # methods whose observation is 16 + 3 (D18, D19)
 
 
 class ShortfallTracker:

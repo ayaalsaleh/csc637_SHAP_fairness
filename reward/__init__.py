@@ -10,7 +10,8 @@ Registered: static_penalty (plan section 13.2, D4); ours = F_SHAP and the ablati
 v1 (constant feature factor), v2 (one random feature), v3 (all 16 features equally
 weighted) (plan section 12-13, Step C, D12; reward/shap_reward.py); ours_ctrl = ours with F*_k
 from the server-load features only (D13); ours_act, ours_act_lag, v1_act, v2_act = the
-action-aware correction and its ablations (D15, D16; reward/act_reward.py). Add-ons with state
+action-aware correction and its ablations (D15, D16; reward/act_reward.py); ours_act_q (D18) and
+ours_act_q_con (D19: + energy cost with a dual-ascent lambda_s). Add-ons with state
 have state_dict()/load_state_dict(), saved in meta.json with each checkpoint.
 """
 from reward.act_reward import ACT_VARIANTS, factory_act
@@ -20,11 +21,12 @@ from reward.static_penalty import StaticPenalty
 # method name -> factory(cfg, beta) returning the add-on; methods not listed have none
 ADDONS = {"static_penalty": StaticPenalty.from_config, **{v: factory(v) for v in ALL_VARIANTS},
           **{v: factory_act(v) for v in ACT_VARIANTS}}                     # D15, D16
-TAKES_ETA = ("ours_act_lag",)                                               # D16: --eta
+TAKES_ETA = ("ours_act_lag", "ours_act_q_con")                             # D16, D19: --eta
 
 
 def make_addon(method, cfg, beta=None, eta=None):
-    """Add-on for `method`, or None (NG-SAC-M: reward unchanged). eta only for ours_act_lag (D16)."""
+    """Add-on for `method`, or None (NG-SAC-M: reward unchanged). eta only for ours_act_lag (D16)
+    and ours_act_q_con (D19)."""
     factory = ADDONS.get(method)
     if factory is None:
         return None

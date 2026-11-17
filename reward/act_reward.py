@@ -48,6 +48,23 @@ beta_s starts at 0.2 (--beta). It uses the ours_act kappa (same term).
 
 ours_act_q (D18, Aya, Nov 16): exactly the ours_act term and kappa; only the agent's observation
 differs (16 + q_I, q_A, q_U; agents/q_obs.py).
+
+ours_act_q_con (D19, Aya, Nov 17): ours_act_q (same 19 inputs, same action-aware term, class weights,
+parity switch and kappa, fixed beta) plus a class-weighted energy cost on EVERY message (on time
+or late; revised Nov 17 before any D19 training):
+    r_extra_E = -lambda_s * c_k * (e_msg / E_ref_s),   c_k = 1.25 - w_k
+c_k with the D4 weights w_k: Informative 1.0, Alert 0.75, Urgent 0.25 (CON_C0 = 1.25). Reason (gap
+diagnostic, Aya, Nov 17): within-budget routing saves energy on Informative / Alert and spends it on
+Urgent; a uniform energy cost would also suppress Urgent.
+E_ref_s = NG-SAC-M mean energy per message in s (validation, mean of the 3 seed means; E_ref in
+shap_selection_act.json, as D16). lambda_s is a per-scenario Lagrange multiplier updated after each
+episode of s by dual ascent (constrained RL):
+    lambda_s <- clip(lambda_s + eta (E_ep_s / E_ref_s - 1.10), 0, 5),   lambda_s starts at 0
+so it rises while the episode's energy is above the +10 % budget and falls back to 0 when under it.
+The update uses the total (unweighted) energy per message; only the per-message cost is weighted.
+Motivation (D19): the diagnostic bounds (experiments/bounds.py) show within-budget optimal routing
+reaching 74-91 % Urgent by spending energy on Urgent and saving it on the other classes; the cost
+lets the agent trade energy between classes instead of only being penalised for lateness.
 """
 import json
 from collections import deque
@@ -60,8 +77,9 @@ from env.config import CLASSES, results_dir
 from reward.shap_reward import CTRL_FEATURES, ShapReward
 
 # D18 ours_act_q: the ours_act term and kappa; the agent also observes q_I, q_A, q_U (agents/q_obs.py)
-ACT_VARIANTS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q")
-SAME_AS_OURS_ACT = ("ours_act_lag", "ours_act_q")       # same S_v and kappa as ours_act (D16, D18)
+# D19 ours_act_q_con: ours_act_q + energy cost with a per-scenario dual-ascent lambda_s
+ACT_VARIANTS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q", "ours_act_q_con")
+SAME_AS_OURS_ACT = ("ours_act_lag", "ours_act_q", "ours_act_q_con")   # same S_v and kappa as ours_act (D16, D18, D19)
 KAPPA_VARIANTS = ("ours_act", "v1_act", "v2_act")        # ours_act_lag reuses the ours_act kappa
 CONSTANT_IN_CLASS = ["msg_class"]
 Z_CAP = 3.0             # D15 (Aya, Nov 16): 3-sigma outlier cap on g (ours_act) and |z| (v2_act)
@@ -70,7 +88,8 @@ V2_ACT_POOL = [f for f in FEATURES if f not in CTRL_FEATURES and f not in CONSTA
 
 
 def kappa_variant(variant):
-    """The variant whose kappa a method uses (ours_act_lag -> ours_act, D16; ours_act_q -> ours_act, D18)."""
+    """The variant whose kappa a method uses (ours_act_lag, ours_act_q, ours_act_q_con -> ours_act;
+    D16, D18, D19)."""
     return "ours_act" if variant in SAME_AS_OURS_ACT else variant
 
 
@@ -213,7 +232,74 @@ class LagActReward(ActReward):
                 "energy_tol": self.energy_tol, "E_ref": self.e_ref}
 
 
+CON_C0 = 1.25     # D19 (Aya, Nov 17): energy-cost class factor c_k = CON_C0 - w_k (gap diagnostic)
+
+
+class ConActReward(ActReward):
+    """ours_act_q_con (D19): the ours_act term at a fixed beta plus -lambda_s * c_k * e_msg / E_ref_s
+    on every message (c_k = 1.25 - w_k); lambda_s per scenario, dual ascent after each episode
+    (module doc)."""
+
+    def __init__(self, beta, kappa, classes, theta, weights, e_ref, eta, window=200,
+                 lambda0=0.0, lambda_max=5.0, energy_tol=0.10):
+        super().__init__(beta, kappa, classes, theta, weights, window, "ours_act_q_con")
+        self.e_ref, self.eta = dict(e_ref), float(eta)
+        self.lambda0, self.lambda_max = float(lambda0), float(lambda_max)
+        self.energy_tol = float(energy_tol)
+        self.lambda_s = {}                                 # scenario -> current lambda_s
+        # D19 class factor c_k = 1.25 - w_k (Informative 1.0, Alert 0.75, Urgent 0.25)
+        self.energy_c = {k: CON_C0 - float(w) for k, w in self.weights.items()}
+        self.ep_energy_term = 0.0                          # sum of r_extra_E this episode (train_log)
+
+    @classmethod
+    def from_config(cls, cfg, beta=None, eta=None):
+        c = cfg.get("act_reward") or {}
+        sel = load_selection(cfg)
+        return cls(c.get("beta", 0.2) if beta is None else beta, sel["kappa"]["ours_act"],
+                   sel["classes"], sel["theta"], sel["static_weights"], sel["E_ref"],
+                   c.get("con_eta", 0.1) if eta is None else eta,
+                   c.get("window", (cfg.get("shap_reward") or {}).get("window", 200)),
+                   c.get("con_lambda0", 0.0), c.get("con_lambda_max", 5.0),
+                   c.get("con_energy_tol", 0.10))
+
+    def lambda_for(self, scenario):
+        return self.lambda_s.get(scenario, self.lambda0)
+
+    def __call__(self, rec, scenario):
+        f_late = super().__call__(rec, scenario)            # ours_act term (late messages only)
+        f_e = (-self.lambda_for(scenario) * self.energy_c[rec["class"]]
+               * float(rec["energy"]) / self.e_ref[scenario])
+        self.ep_energy_term += f_e
+        return f_late + f_e
+
+    def end_episode(self, scenario, energy_ep):
+        """D19 dual-ascent update after an episode of `scenario` (energy_ep = mean energy per
+        message of the episode); returns the train_log fields."""
+        lam = self.lambda_for(scenario)
+        e_ratio = energy_ep / self.e_ref[scenario]
+        new = float(np.clip(lam + self.eta * (e_ratio - (1.0 + self.energy_tol)), 0.0, self.lambda_max))
+        self.lambda_s[scenario] = new
+        out = {"lambda_s": lam, "lambda_s_next": new, "energy_ratio_ref": e_ratio,
+               "addon_energy": self.ep_energy_term}
+        self.ep_energy_term = 0.0
+        return out
+
+    def state_dict(self):
+        return {**super().state_dict(), "lambda_s": dict(self.lambda_s)}
+
+    def load_state_dict(self, d):
+        super().load_state_dict(d)
+        self.lambda_s = {k: float(v) for k, v in d.get("lambda_s", {}).items()}
+
+    def info(self):
+        return {**super().info(), "eta": self.eta, "lambda0": self.lambda0,
+                "lambda_max": self.lambda_max, "energy_tol": self.energy_tol, "E_ref": self.e_ref,
+                "energy_c": self.energy_c}
+
+
 def factory_act(variant):
+    if variant == "ours_act_q_con":
+        return lambda cfg, beta=None, eta=None: ConActReward.from_config(cfg, beta, eta)
     if variant == "ours_act_lag":
         return lambda cfg, beta=None, eta=None: LagActReward.from_config(cfg, beta, eta)
     return lambda cfg, beta=None: ActReward.from_config(cfg, beta, variant)
