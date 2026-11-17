@@ -1,0 +1,128 @@
+{
+  "rule": "Rule (plan section 13, as experiments/select_beta.py, fixed before the test2 run): among the grid, keep\nthe points whose energy and latency are within +10 % of NG-SAC-M and whose device and patient guardrails\nare no more than 5 % below NG-SAC-M, in EVERY scenario (mean over NG-SAC-M seeds 0-2, 10 runs each); pick\nthe highest mean CTFI under the noinv targets (D17, primary for test2); ties -> the weaker intervention\n(larger rho_min, then smaller budget). The window (200), trigger targets (noinv), margin (0.02 s) and\nmin_count (10) are fixed, not tuned.",
+  "split": "validation",
+  "eval_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "ngsac_seeds": [
+    0,
+    1,
+    2
+  ],
+  "chosen": {
+    "rho_min": 0.5,
+    "e_budget": 1.1,
+    "l_budget": 1.1
+  },
+  "point": "rho0.5_b1.1",
+  "grid": [
+    {
+      "point": "rho0.3_b1.05",
+      "rho_min": 0.3,
+      "budget": 1.05,
+      "feasible": true,
+      "CTFI_noinv": 0.8845536431,
+      "D_U": 0.7346962126,
+      "energy_ratio_max_sc": 1.0555378119,
+      "latency_ratio_max_sc": 0.9960806154,
+      "guard_min_sc": 0.9994965682
+    },
+    {
+      "point": "rho0.3_b1.08",
+      "rho_min": 0.3,
+      "budget": 1.08,
+      "feasible": true,
+      "CTFI_noinv": 0.8968772023,
+      "D_U": 0.7432938187,
+      "energy_ratio_max_sc": 1.0778146925,
+      "latency_ratio_max_sc": 1.0029554954,
+      "guard_min_sc": 0.9994129986
+    },
+    {
+      "point": "rho0.3_b1.1",
+      "rho_min": 0.3,
+      "budget": 1.1,
+      "feasible": true,
+      "CTFI_noinv": 0.9054906012,
+      "D_U": 0.7514114027,
+      "energy_ratio_max_sc": 1.0981069012,
+      "latency_ratio_max_sc": 0.9999211037,
+      "guard_min_sc": 0.9994998063
+    },
+    {
+      "point": "rho0.5_b1.05",
+      "rho_min": 0.5,
+      "budget": 1.05,
+      "feasible": true,
+      "CTFI_noinv": 0.9626961326,
+      "D_U": 0.793891358,
+      "energy_ratio_max_sc": 1.0468389623,
+      "latency_ratio_max_sc": 1.0328012388,
+      "guard_min_sc": 0.9993462455
+    },
+    {
+      "point": "rho0.5_b1.08",
+      "rho_min": 0.5,
+      "budget": 1.08,
+      "feasible": true,
+      "CTFI_noinv": 0.9701131434,
+      "D_U": 0.7999417094,
+      "energy_ratio_max_sc": 1.0680091879,
+      "latency_ratio_max_sc": 1.04959243,
+      "guard_min_sc": 0.9991703356
+    },
+    {
+      "point": "rho0.5_b1.1",
+      "rho_min": 0.5,
+      "budget": 1.1,
+      "feasible": true,
+      "CTFI_noinv": 0.9787365712,
+      "D_U": 0.8072119482,
+      "energy_ratio_max_sc": 1.0762590115,
+      "latency_ratio_max_sc": 1.0499796203,
+      "guard_min_sc": 0.9989338828
+    },
+    {
+      "point": "rho0.7_b1.05",
+      "rho_min": 0.7,
+      "budget": 1.05,
+      "feasible": true,
+      "CTFI_noinv": 0.9641646426,
+      "D_U": 0.7953888472,
+      "energy_ratio_max_sc": 1.0437405643,
+      "latency_ratio_max_sc": 1.0269204761,
+      "guard_min_sc": 0.9992511357
+    },
+    {
+      "point": "rho0.7_b1.08",
+      "rho_min": 0.7,
+      "budget": 1.08,
+      "feasible": true,
+      "CTFI_noinv": 0.9721879065,
+      "D_U": 0.8018520986,
+      "energy_ratio_max_sc": 1.0639219897,
+      "latency_ratio_max_sc": 1.0337841843,
+      "guard_min_sc": 0.9989984187
+    },
+    {
+      "point": "rho0.7_b1.1",
+      "rho_min": 0.7,
+      "budget": 1.1,
+      "feasible": true,
+      "CTFI_noinv": 0.9732407635,
+      "D_U": 0.8027010351,
+      "energy_ratio_max_sc": 1.0795695478,
+      "latency_ratio_max_sc": 1.0338082332,
+      "guard_min_sc": 0.9988994075
+    }
+  ]
+}

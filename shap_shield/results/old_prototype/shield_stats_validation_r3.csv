@@ -1,0 +1,4 @@
+method,seed,overrides,reserved_blocks,local_rescues,messages
+NG-SAC-M,0,0,0,0,6000
+SGDS-sgds,0,2968,1943,160,6000
+SGDS-plus,0,4193,1579,118,6000

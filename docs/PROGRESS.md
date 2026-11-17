@@ -34,6 +34,15 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-18: Side method SGDS (SHAP-Guided Deadline Shield), proposed as final method (branch sgds-shield, not committed)
+- No training. env/, fairness/, theta files, calibration, seeds and D1-D18 unchanged. Everything in shap_shield/ (see its README).
+- Changed: shap_shield/shield.py (SGDS over a frozen base: completion-time model, SHAP reservation, SHAP-priced choice, hard energy + latency budgets; variants off/rescue/minimal/final/uniform/random/speed; PriorityBase); model.py (refs E_ref/L_ref, true_latency, check); run.py (--base, --compare, --noise, --local-rule, model_check); select_settings.py (validation grid, plan rule -> results/chosen.json); stats.py (Welch seed means + paired Wilcoxon runs, Holm, criteria); test_sgds.py (6 tests); README.md.
+- Commands: `python -m shap_shield.run --split validation --runs 10 --variants off final rescue minimal uniform random speed --tag abl`; `... --base priority --variants off final --compare priority_rule --tag basepri`; `... --seeds 1 2 --base ours_act_b0.2 --variants off final --tag baseact`; `python -m shap_shield.select_settings`; `python -m pytest -q shap_shield` -> 6 passed.
+- Results (validation, 10 runs, NG-SAC-M seeds 0-2; shap_shield/results/): NG-SAC-M CTFI noinv 0.575, D_U 0.494; SGDS-final (rho 0.5, budget 1.08) 0.970, 0.800, energy x1.010 (max scen. 1.068), latency x0.997; random 0.941, speed 0.923, minimal 0.922, rescue 0.819, uniform 0.779 (all below final, paired p < 0.001); SGDS over priority rule 0.819; ours_act b0.2 (seeds 1-2) 0.680, SGDS over it 0.972. Grid chose rho_min 0.5, budget 1.10: CTFI 0.979, D_U 0.807, energy max x1.076.
+- Model check (NG-SAC-M seed 0 eval logs, MassCasualty, 3 runs): accuracy on all 6 actions 0.958, predicted-ok-but-late 0.0.
+- Problems / questions: adopting SGDS as the paper method needs a team decision (D19). ours_act_b0.2_seed0 has only ckpt.pt (no model.pt/meta.json) locally.
+- Next: test2 runs listed in shap_shield/README.md section 6, then `python -m shap_shield.stats`.
+
 ### 2026-11-16: Step 4r (follow-up 3): D17 no-inversion targets, D18 ours_act_q (19 inputs), diagnostic bounds
 - No training. env/, fairness/, theta.json, theta_parity.json, calibration files and seeds unchanged.
 - D17 (Aya, Nov 16): theta_k^noinv = NG-SAC-M's validation Informative D_I per scenario (3-seed mean), the same for all classes; primary CTFI for the test2 comparison (frozen, parity = sensitivity there).

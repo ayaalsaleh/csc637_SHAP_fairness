@@ -1,0 +1,39 @@
+{
+  "split": "validation",
+  "runs": 10,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "base": "ngsac",
+  "variants": [
+    "off",
+    "final",
+    "rescue",
+    "minimal",
+    "uniform",
+    "random",
+    "speed"
+  ],
+  "compare": null,
+  "trigger": "noinv",
+  "rho_min": 0.5,
+  "e_budget": 1.08,
+  "l_budget": 1.08,
+  "noise": 0.0,
+  "tag": "abl",
+  "refit": false,
+  "eval_seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ]
+}
