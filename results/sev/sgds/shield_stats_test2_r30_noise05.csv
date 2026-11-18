@@ -1,0 +1,11 @@
+method,seed,overrides,reserved_blocks,local_rescues,budget_blocks,messages
+NG-SAC-M,0,0,0,0,0,60000
+SGDS-final~noise0.05,0,42805,16451,1126,692,60000
+NG-SAC-M,1,0,0,0,0,60000
+SGDS-final~noise0.05,1,43791,15226,1141,569,60000
+NG-SAC-M,2,0,0,0,0,60000
+SGDS-final~noise0.05,2,43818,15024,1095,568,60000
+NG-SAC-M,3,0,0,0,0,60000
+SGDS-final~noise0.05,3,42871,15859,1119,702,60000
+NG-SAC-M,4,0,0,0,0,60000
+SGDS-final~noise0.05,4,43569,14985,1087,618,60000

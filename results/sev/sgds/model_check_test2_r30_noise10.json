@@ -1,0 +1,34 @@
+{
+  "COVIDWave": {
+    "messages": 15000,
+    "accuracy_all_actions": 0.9488777777777778,
+    "accuracy_logged_action": 0.9656,
+    "unsafe_share_of_predicted_ok": 0.0,
+    "missed_share_of_true_ok": 0.09731387478849408,
+    "mae_s": 0.014528019782706769
+  },
+  "FluOutbreak": {
+    "messages": 15000,
+    "accuracy_all_actions": 0.9435111111111111,
+    "accuracy_logged_action": 0.968,
+    "unsafe_share_of_predicted_ok": 0.0,
+    "missed_share_of_true_ok": 0.09418477556086627,
+    "mae_s": 0.013621051130364128
+  },
+  "MassCasualty": {
+    "messages": 15000,
+    "accuracy_all_actions": 0.9544777777777778,
+    "accuracy_logged_action": 0.9692,
+    "unsafe_share_of_predicted_ok": 0.0,
+    "missed_share_of_true_ok": 0.09887298790935638,
+    "mae_s": 0.014984564034863862
+  },
+  "Normal": {
+    "messages": 15000,
+    "accuracy_all_actions": 0.9398666666666666,
+    "accuracy_logged_action": 0.9686,
+    "unsafe_share_of_predicted_ok": 0.0,
+    "missed_share_of_true_ok": 0.09201108485353372,
+    "mae_s": 0.013724413836828413
+  }
+}
