@@ -22,7 +22,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 4 | Evaluation, statistics, tables and figures | Analysis script done (Nov 16, experiments/analyze.py); run blocked: v2_b0.5_seed2 missing |
 | 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split; D17 noinv targets, D18 ours_act_q, diagnostic bounds; D19 ours_act_q_con | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); D17 theta_noinv.json made, D18 + bounds code done (Nov 16); D19 code done, energy cost class-weighted (Nov 17); ours_act_q_con screen (beta 0.2/0.5, eta 0.1, seeds 0, 1) pending (Aya); gap diagnostic (diagnose_gap.py) done on validation with a 1-shift MILP preview (Nov 17), full 10-shift MILP pending (Aya) |
 | 4s | SGDS (D20) as main method: refactor into agents/ + experiments/ + configs/sev.yaml sgds:, equivalence test | Done (Nov 18, branch sgds-clean, uncommitted); test2 runs pending (Aya) |
-| 5 | README and code folder for submission | |
+| 5 | README and code folder for submission | Done (Nov 18): final README, references/README.md, figures and tables, D21 outage test |
 
 ## Entry template
 
@@ -34,6 +34,31 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-18: Step 5 (final): submission README and references (documentation only)
+- No training, no evaluation runs. env/, fairness/, agents/, configs, results, decisions and seeds unchanged. Nothing committed.
+- Changed: README.md (rewritten as the final submission README: title, authors, course, summary, status "Complete. Final
+  results on test2 (seeds 200-229).", install, folder structure, reproduce-without-retraining table with times and
+  model needs, retrain commands, main test2 table, D1-D21 one line each, seeds, wording rules, benchmark [9]);
+  references/README.md (new: [9] with DOI from the PDF metadata; Alshiekh et al. 2018, Dalal et al. 2018; methods named
+  in the code (SHAP, expected gradients, SAC, discrete SAC, LayerNorm, Jain, Welch, Holm, Wilcoxon, HiGHS); short-name
+  citations of PROJECT_PLAN.html. DOIs other than [9]'s are not in the repo and are marked "check").
+- Answered from the code (for the paper): SGDS keep/override rule = agents/sgds.py:227-275 (margin m = 0.02 s, line 64,
+  configs/sev.yaml:178, plus a per-action extra margin from agents/sgds_model.py:193); D10 scope = env/hospital_env.py:127-135,
+  207 (local uses the base draw c0), 212 + env/servers.py:38 (offloaded uses c = c0 (1 + a HSS)); configs/sev.yaml:44 scope offload.
+- Checks (no files in results/ written): `python -m experiments.figures --all --out <scratchpad>` (17 figures, 0 skipped, 26 s);
+  `python -m experiments.tables --out <scratchpad>` (5 tables, 2 s; main_results.tex byte-identical to the saved one);
+  theta noinv / parity recomputed in memory from results/sev/logs: max difference to the saved files 0.0.
+  Training times for the README from train_log.csv: 1.7-6.1 h per 300-episode run.
+- Commands: `python -m pytest -q` -> 158 passed, 1 skipped (233 s).
+- Results: main table in README section 5 from results/sev/sgds/final_summary.csv (scenario = all): NG-SAC-M D_U 0.479,
+  CTFI 0.555; priority rule 0.579 / 0.331; static_penalty_b0.2 0.561 / 0.664; ours_act_b0.2 0.562 / 0.666;
+  SGDS-final 0.800 / 0.970, energy x1.003, latency x0.992.
+- Problems / questions for Aya: (1) Bounds need NG-SAC-M seed 0's test2 logs, which are not stored; the README lists the
+  evaluate command first. (2) The plan's short citations (Hu et al. 2025, Kumaran et al. 2026, Liu et al. 2025, RSA2C) have
+  no full reference in the repo; take them from the Milestone 2 bibliography. (3) The old README's calibration and
+  base-setting tables are no longer in README.md (still in git history, docs/PROGRESS.md and docs/PROJECT_PLAN.html).
+- Next: write the paper and poster from README section 5, results/sev/figures/paper/ and the SGDS rule list.
 
 ### 2026-11-18: D21 ServerOutage stress test (pre-registered; existing models, test2, no training or tuning)
 - D21 (fixed before any result): "unseen stress test: server 1 down for steps 167-333 of the shift; tasks sent to it while down are undelivered; its observed load ratio is 1.0 while down; class mixes of Normal and MassCasualty; evaluated on test2 seeds 200-229 with trained models and validation-chosen settings, no retraining or retuning".
