@@ -21,6 +21,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 3d | Full runs: ours + V1-V3 (GPU) | ours_ctrl b0.5 seed 0, V1, V2, V3 b0.5 seed 0 trained to 300 episodes (Nov 15, not evaluated) |
 | 4 | Evaluation, statistics, tables and figures | Analysis script done (Nov 16, experiments/analyze.py); run blocked: v2_b0.5_seed2 missing |
 | 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split; D17 noinv targets, D18 ours_act_q, diagnostic bounds; D19 ours_act_q_con | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); D17 theta_noinv.json made, D18 + bounds code done (Nov 16); D19 code done, energy cost class-weighted (Nov 17); ours_act_q_con screen (beta 0.2/0.5, eta 0.1, seeds 0, 1) pending (Aya); gap diagnostic (diagnose_gap.py) done on validation with a 1-shift MILP preview (Nov 17), full 10-shift MILP pending (Aya) |
+| 4s | SGDS (D20) as main method: refactor into agents/ + experiments/ + configs/sev.yaml sgds:, equivalence test | Done (Nov 18, branch sgds-clean, uncommitted); test2 runs pending (Aya) |
 | 5 | README and code folder for submission | |
 
 ## Entry template
@@ -33,6 +34,52 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-18: Step 4s: SGDS (D20) integrated as the main method (refactor only, branch sgds-clean)
+- No training, no new results, no behaviour change. env/, fairness/, theta files, calibration files, seeds, D1-D20 and
+  every other method unchanged. Branch `sgds-clean` (from main); nothing committed or pushed.
+- Changed (new): agents/sgds.py (SGDSPolicy wrapper over a frozen base policy, variants, PriorityBase, `from_config`;
+  docstrings cite Alshiekh et al. AAAI 2018, [9] Eq. 5, D15/D17/D18/D20); agents/sgds_model.py (completion-time model,
+  refs, true_latency, check); experiments/sgds_run.py (run + --compare), sgds_select.py, sgds_stats.py (reuse
+  experiments/analyze guardrails/welch/holm); tests/test_sgds.py (moved tests + 5 new) and tests/data/sgds_golden.json
+  (actions of 16 validation shifts made by the OLD code); docs/SGDS.md (the former shap_shield/README.md, paths updated).
+- Changed: configs/sev.yaml: `sgds:` section with source comments (trigger noinv, rho_min 0.5, e_budget = l_budget 1.10,
+  hard_budget false, margin 0.02, window 200, min_count 10, local_rule AU, rho_seed 0, fit_seeds, grids).
+  tests/test_step2g.py, test_step2h.py: the sev-vs-default / sev-vs-sev_both config equality tests ignore `sgds`
+  (main setting only). README.md (status, new section 0: SGDS main method, ours_act training-time variant, reproduce
+  table; code layout; D20 paths), CLAUDE.md (code tree; D20 row file paths only).
+- Moved: shap_shield/results/* -> results/sev/sgds/ (30 files, content identical to HEAD apart from CRLF);
+  shap_shield/test_sgds.py -> tests/test_sgds.py. shap_shield/{model,shield,run,select_settings,stats}.py are now
+  aliases that re-export the new modules (`python -m shap_shield.run` = `python -m experiments.sgds_run`).
+- Hard-coded indices replaced by FEATURES lookups (obs[5] -> IDX["msg_class"], obs[8:13] -> load_s1..s5, ...).
+  Settings: command line > configs/sev.yaml sgds: (sgds_run warns if chosen.json differs). Constructor defaults are
+  now the D20 values (budget 1.10 instead of the old pre-selection 1.08; every script passes settings explicitly).
+- New option `sgds.hard_budget` / `--hard-budget` (default false = D20): also checks the base action against the
+  budget; if no action is within budget, a0 is kept (budget_blocks). Documented (README 0.1, docstring): in the priced
+  variants a local base action is replaced when a server is predicted on time (local is never a priced candidate).
+- Equivalence (old shap_shield vs new code, same process, same settings rho_min 0.5 / budget 1.10 / AU):
+  validation seeds 100-109 x 4 scenarios, NG-SAC-M seeds 0, 1, 2, variants off rescue minimal final uniform random
+  speed: **0 action mismatches** in 420,000 messages (20,000 per seed and variant); message logs (all columns),
+  per-run summaries and shield counters identical. Also priority base (2 runs) and noise 0.05 (2 runs): 0
+  mismatches. CLI check (`shap_shield.run` old vs `experiments.sgds_run`, --runs 1, off final minimal + compare):
+  per_run, seed_level, summary, summary_by_scenario, shield_stats CSVs byte-identical, model_check identical.
+  Script: scratchpad eq_full.py (not in the repo); the pytest test replays the golden actions.
+- Commands: `python eq_full.py <0|1|2>` (+ `--base priority --runs 2`, `--noise 0.05 --runs 2`);
+  `python -m pytest -q tests/test_sgds.py tests/test_step2g.py tests/test_step2h.py` -> 33 passed;
+  `python -m pytest -q` -> 145 passed, 1 skipped (334 s).
+- test2 commands (new layout; CPU, ~1 s per shift; all six runs independent, can run in parallel, 2-3 at a time on a laptop):
+  `python -m experiments.sgds_run --split test2 --runs 30 --seeds 0 1 2 3 4 --variants off final rescue minimal uniform random speed --tag final` (~75 min)
+  `python -m experiments.sgds_run --split test2 --runs 30 --seeds 0 1 2 3 4 --variants off --compare --tag compare` (~45 min)
+  `python -m experiments.sgds_run --split test2 --runs 30 --seeds 0 1 2 3 4 --base ours_act_b0.2 --variants off final --tag act` (~20 min)
+  `python -m experiments.sgds_run --split test2 --runs 30 --base priority --variants off final --tag base` (~4 min)
+  `python -m experiments.sgds_run --split test2 --runs 30 --seeds 0 1 2 3 4 --variants off final --noise 0.05 --tag noise05` (~20 min)
+  `python -m experiments.sgds_run --split test2 --runs 30 --seeds 0 1 2 3 4 --variants off final --noise 0.1 --tag noise10` (~20 min)
+  then `python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_act test2_r30_base test2_r30_noise05 test2_r30_noise10` (seconds)
+- Problems / questions for Aya: (1) shap_shield/ kept as aliases; it can be deleted once nobody uses the old commands.
+  (2) The pre-existing uncommitted changes on main (static_penalty_b0.2_seed0 val logs/summary, beta files, untracked
+  runs) are still in the working tree, untouched.
+- Next: run the six test2 commands above, then sgds_stats; send results/sev/sgds/final_summary.csv, final_tests.csv,
+  final_criteria.csv and summary_test2_r30_*.csv to the analysis chat.
 
 ### 2026-11-18: Merge sgds-shield into branch merge-sgds; SGDS recorded as D20; fair all-seed test2 comparison (code)
 - No training, no new results. env/, fairness/, theta files, calibration, seeds and D1-D19 unchanged. Not merged into main, not pushed (waiting for Aya).

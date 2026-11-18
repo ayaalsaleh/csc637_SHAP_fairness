@@ -50,21 +50,22 @@ Bouchemal et al., "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare",
 
 ```
 configs/default.yaml   every setting, with its source ([9] or "plan"); base setting (a = 0)
-configs/sev.yaml       main setting: same + severity_a, severity_scope offload (D10, Step 2h); outputs in results/sev/
+configs/sev.yaml       main setting: same + severity_a, severity_scope offload (D10, Step 2h), sgds: section (D20); outputs in results/sev/
 configs/sev_both.yaml  the Step 2g sev setting (severity_scope both), kept as a check; outputs in results/sev_both/
 env/                   HospitalEnv (Gymnasium): patients, devices, servers, reward ([9] Eqs. 2-6, 10-11, 14)
 agents/rules.py        No Offloading, priority rule (training-free); EarliestFinish (diagnostic, bounds.py)
 agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py); agents/q_obs.py = D18 shortfall inputs
+agents/sgds.py         D20 SGDS (main method): SGDSPolicy shield wrapper over a frozen base policy, variants; agents/sgds_model.py = completion-time model
 fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
-experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), analyze (Step 4; --split test2), bounds (diagnostic), runner
-shap_shield/           D20 SGDS: model.py, shield.py, run.py (--compare: all seeds), select_settings.py, stats.py, test_sgds.py; outputs in shap_shield/results/
+experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), analyze (Step 4; --split test2), bounds (diagnostic), sgds_run (D20; --compare: all seeds), sgds_select, sgds_stats, runner
+shap_shield/           compatibility aliases of the SGDS modules (old commands still work); docs/SGDS.md = full SGDS description
 reward/               static_penalty.py (D4), shap_reward.py (F_SHAP = ours, ablations v1-v3; D12), act_reward.py (D15, D16)
 tests/                 pytest sanity checks
 results/               base setting: scenario_mix.json (shared), latency_calibration.json (frozen), *.csv summaries,
                        logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
 results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries),
                        theta.json (frozen, D11), theta_eval.json, theta_parity.json (D14), theta_noinv.json (D17),
-                       shap_selection.json, shap/, figures/, beta_<method>.json, analysis(_test2)/, bounds/ (diagnostic)
+                       shap_selection.json, shap/, figures/, beta_<method>.json, analysis(_test2)/, bounds/ (diagnostic), sgds/ (D20 outputs)
 results/sev_both/      Step 2g sev setting (scope both), sensitivity check; results/scope_comparison.json = Step 2h rule
 docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
 ```
@@ -96,7 +97,7 @@ docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PR
 | D17 | No-inversion targets (Aya, Nov 16): primary CTFI for the test2 comparison. theta_k^noinv = NG-SAC-M's Informative D_I per scenario (validation, 3-seed mean), the same for all three classes ("no class served worse than the benchmark's best-served class"); `experiments.theta --noinv` -> `results/sev/theta_noinv.json` (never overwrites theta.json or theta_parity.json); `experiments.analyze --split test2 --methods ...` reports CTFI under noinv (primary), frozen and parity (sensitivity) |
 | D18 | ours_act_q (Aya, Nov 16): agent observes class shortfall; reason: lets it prioritise Urgent only when it is behind. ours_act + 3 observation inputs q_I, q_A, q_U (q_k vs the parity targets, window 200, reward's rule); actor, critics, migration net 16 -> 19 inputs for this method only (all others stay 16); same kappa as ours_act, which is its ablation. Observation window starts empty each shift in training and evaluation (confirmed by Aya, Nov 16; reward window unchanged); `agents/q_obs.py` |
 | D19 | ours_act_q_con (Aya, Nov 17): fairness-aware agent with a direct energy constraint; motivated by the bounds (within-budget optimal routing reaches 74-91 % Urgent by spending energy on Urgent, saving it on other classes). ours_act_q (19 inputs, same term, class weights, parity switch, same kappa) at a fixed beta + class-weighted energy cost (reason: gap diagnostic; revised Nov 17 before any D19 run) r_extra_E = -lambda_s c_k e_msg / E_ref_s on every message, c_k = 1.25 - w_k (Informative 1.0, Alert 0.75, Urgent 0.25; D4 w_k) (E_ref_s as D16); after each episode (total energy, unweighted) lambda_s <- clip(lambda_s + eta (E_ep_s / E_ref_s - 1.10), 0, 5), start 0; lambda_s in train_log.csv; runs `ours_act_q_con_b<beta>_eta<eta>_seed<s>`; select_beta --betas + --etas (beta x eta grid); `reward/act_reward.ConActReward` |
-| D20 | SGDS, SHAP-Guided Deadline Shield (Nakhoul, Nov 18; merged from sgds-shield): model-based decision-time layer over frozen NG-SAC-M; selected on validation with the noinv CTFI and the +10% energy/latency rule; tuning grid and design iterations disclosed; NG-SAC-M's own action is never budget-blocked; local actions replaced when a server is predicted on time. Completion-time model fitted on NG-SAC-M validation logs; SHAP reservation + SHAP-priced server choice (Step B load_s1-s5 Delta); q_k vs noinv targets (D17), window 200; grid rho_min {0.3, 0.5, 0.7} x budget {1.05, 1.08, 1.10} on validation -> rho_min 0.5, budget 1.10 (`shap_shield/results/chosen.json`). test2: SGDS over NG-SAC-M seeds 0-4; competitors with all trained seeds (NG-SAC-M 0-4, static_penalty_b0.2 0-4, ours_act_b0.2 0-4, v1_act/v2_act b0.2 available seeds, ours_act_q_con screen = variant only); `shap_shield.run`, `shap_shield.stats` |
+| D20 | SGDS, SHAP-Guided Deadline Shield (Nakhoul, Nov 18; merged from sgds-shield): model-based decision-time layer over frozen NG-SAC-M; selected on validation with the noinv CTFI and the +10% energy/latency rule; tuning grid and design iterations disclosed; NG-SAC-M's own action is never budget-blocked; local actions replaced when a server is predicted on time. Completion-time model fitted on NG-SAC-M validation logs; SHAP reservation + SHAP-priced server choice (Step B load_s1-s5 Delta); q_k vs noinv targets (D17), window 200; grid rho_min {0.3, 0.5, 0.7} x budget {1.05, 1.08, 1.10} on validation -> rho_min 0.5, budget 1.10 (`results/sev/sgds/chosen.json`; configs/sev.yaml `sgds:`; option `sgds.hard_budget`, default false = this rule). test2: SGDS over NG-SAC-M seeds 0-4; competitors with all trained seeds (NG-SAC-M 0-4, static_penalty_b0.2 0-4, ours_act_b0.2 0-4, v1_act/v2_act b0.2 available seeds, ours_act_q_con screen = variant only); `experiments.sgds_run`, `experiments.sgds_stats`; outputs in results/sev/sgds/ (moved from shap_shield/ on Nov 18, equivalence-tested) |
 
 ## 5. Rules
 

@@ -166,3 +166,20 @@ act_reward:                 # D15 ours_act / v1_act / v2_act, D16 ours_act_lag (
   con_lambda0: 0.0          # start value of lambda_s per scenario                                       D19
   con_lambda_max: 5.0       # lambda_s clipped to [0, 5]                                                 D19
   con_energy_tol: 0.10      # energy budget: lambda_s rises while E_ep / E_ref > 1.10                    D19
+
+sgds:                       # D20 SGDS shield over a frozen base policy (main setting only); agents/sgds.py
+  # Settings read by agents.sgds.SGDSPolicy.from_config and experiments/sgds_run.py (command-line flags override).
+  trigger: noinv            # targets of the shield's q_k: noinv (D17, primary for test2), frozen or parity
+  rho_min: 0.5              # SHAP weight above which a server is reserved; chosen on validation (sgds_select)  D20
+  e_budget: 1.10            # running mean energy <= 1.10 x E_ref (NG-SAC-M validation); chosen on validation  D20
+  l_budget: 1.10            # running mean latency <= 1.10 x L_ref (NG-SAC-M validation); chosen on validation  D20
+  hard_budget: false        # false = D20: the base action is never budget-blocked (budget limits overrides only);
+                            # true = also check the base action against the budget (option, not used in results)
+  margin: 0.02              # s, safety margin on predicted latency vs tau_max; fixed, not tuned               D20
+  window: 200               # q_k window (last 200 class-k messages per shift), as agents/q_obs (D18)  plan section 3
+  min_count: 10             # fewer messages in the window = below target; fixed, not tuned                    D20
+  local_rule: AU            # local rescue only for Alert/Urgent below target; fixed, not tuned                D20
+  rho_seed: 0               # fixed seed of the "random" ablation's permutation of SHAP weights (~ V2)         D20
+  fit_seeds: [0, 1, 2]      # NG-SAC-M seeds whose validation logs fit the completion-time model and E_ref/L_ref  D20
+  rho_grid: [0.3, 0.5, 0.7]       # validation grid for rho_min (experiments/sgds_select.py)                   D20
+  budget_grid: [1.05, 1.08, 1.10] # validation grid for e_budget = l_budget                                    D20

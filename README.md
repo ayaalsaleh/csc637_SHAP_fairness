@@ -5,10 +5,10 @@ We build our own simulation of the hospital network of NG-SAC-M [9]
 (Bouchemal et al., *Computer Networks* 287, 2026), implement NG-SAC-M in it,
 and compare it with baselines and our SHAP-guided fairness correction.
 
-**Status (Nov 13, 2026): Step 3a done except the SHAP run: theta frozen (D11,
-results/sev/theta.json), D12 kappa revised (active pairs only), SHAP selection script, F_SHAP +
-V1-V3 add-ons; tests pass. Sev NG-SAC-M seeds 0-2 trained and evaluated. Next: run shap_select,
-then the beta screen for ours (commands in docs/PROGRESS.md, Nov 13).**
+**Status (Nov 18, 2026): SGDS (D20) integrated as the main method (refactor only: agents/sgds.py,
+agents/sgds_model.py, experiments/sgds_*.py, configs/sev.yaml `sgds:`, outputs in results/sev/sgds/;
+equivalent to the former shap_shield/ code, 0 action mismatches on the full validation split).
+Settings chosen on validation (rho_min 0.5, budget 1.10). Next: the SGDS test2 runs (section 0.3).**
 
 Step 2h (Nov 12): severity scope chosen; calibration + baselines redone.
 Main setting "sev" (configs/sev.yaml, outputs in results/sev/): message complexity grows with
@@ -19,6 +19,67 @@ seeds; results/scope_comparison.json). Fitted: a = 0.911, l_loc = 1.355 s, l_off
 The Step 2g sev setting is kept as "sev_both" (results/sev_both/), the base setting (results/,
 a = 0) as the sensitivity check. Next: NG-SAC-M in sev, seeds 0-2, 300 episodes.
 ---
+
+## 0. Methods and how to reproduce every result
+
+### 0.1 Main method: SGDS, SHAP-Guided Deadline Shield (D20)
+NG-SAC-M ([9]) is trained once and then **frozen**. SGDS is a decision-time layer in front of its offloading
+action (a shield in the safe-RL sense: Alshiekh et al., "Safe Reinforcement Learning via Shielding", AAAI 2018).
+For every message of class k (NG-SAC-M proposes a0):
+1. **Completion-time model** (`agents/sgds_model.py`): least squares on NG-SAC-M's validation logs (seeds 0-2,
+   validation seeds 100-109), regressors in the form of [9] Eq. 5 (complexity x (1 + 0.2 n_j) plus a saturation
+   term). It predicts latency and energy of all 6 actions from the 16 observed features (no simulator access).
+   ok(a) = predicted latency + 0.02 s + margin(a) < tau_max (0.7 s).
+2. **SHAP reservation**: rho_kj = Step B mean |Delta| of `load_s<j>` for class k (`results/sev/shap_selection.json`),
+   normalised by the class maximum. If a higher class k' is below target while k is better served, server j is
+   closed to k when rho_k'j >= rho_min and (n_j + 1) / c_j > xbar_k'j (xbar from `shap_selection_act.json`, D15).
+3. **SHAP-priced choice**: among on-time, non-reserved, within-budget servers take the lowest SHAP cost
+   c_j = sum_k' (1 - q_k') rho_k'j, then the lowest energy; a0 is kept when it is one of the cheapest.
+   **Local actions are replaced when a server is predicted on time** (local processing is never a priced
+   candidate; it is slower and costs 5 mJ vs 0.8 mJ, [9] Table 5). If no server is on time: local processing
+   for Alert/Urgent below target, else the non-reserved server with the lowest predicted latency.
+4. **Hard budgets**: an override is allowed only if the shift's running mean energy / latency stay
+   <= 1.10 x NG-SAC-M's validation means per scenario (`results/sev/sgds/refs.json`). **NG-SAC-M's own action
+   is never budget-blocked** (default `sgds.hard_budget: false`, used for every reported result); the option
+   `sgds.hard_budget: true` (or `--hard-budget`) also checks the base action against the budget.
+
+q_k = min(on-time share of the last 200 class-k messages of the shift / theta_k, 1), noinv targets (D17).
+Settings: `configs/sev.yaml`, section `sgds:` (each with its source). rho_min 0.5 and budget 1.10 were chosen on
+the validation split only (`experiments/sgds_select.py`: grid rho_min {0.3, 0.5, 0.7} x budget
+{1.05, 1.08, 1.10}, plan section 13 rule with the noinv CTFI; `results/sev/sgds/chosen.json`, `select_grid.csv`).
+Ablations (`--variants`): off (NG-SAC-M alone), rescue (no SHAP), minimal (reservation only), uniform (rho = 1,
+~V3), random (SHAP values permuted over servers, ~V2), speed (rho = 1/lambda_j, physics instead of SHAP).
+Code: `agents/sgds.py` (SGDSPolicy, a wrapper around any frozen base policy; PriorityBase),
+`agents/sgds_model.py`, `experiments/sgds_run.py`, `sgds_select.py`, `sgds_stats.py`; tests in `tests/test_sgds.py`.
+`shap_shield/` only holds compatibility aliases of these modules.
+
+### 0.2 Training-time variant: ours_act (D15)
+The same SHAP information used as a reward term during training: NG-SAC-M retrained with
+r_extra = -beta kappa w_k (1 - q_k)(1 + gamma_k g) for late messages (`reward/act_reward.py`,
+`experiments/act_select.py`), beta 0.2, seeds 0-4. Its ablations v1_act / v2_act and the other revision
+variants (ours_act_lag D16, ours_act_q D18, ours_act_q_con D19) are in section 5. SGDS can also run over
+ours_act (`--base ours_act_b0.2`).
+
+### 0.3 Reproduce (main setting, from the project root; every number comes from the Parquet logs)
+| # | What | Command | Where / time |
+|---|---|---|---|
+| 1 | Calibration (frozen files are included) | `python -m experiments.calibrate_scenarios`; `python -m experiments.calibrate_severity --config configs/sev.yaml` | laptop, ~2 min |
+| 2 | Rule baselines | `python -m experiments.run_baselines --config configs/sev.yaml` | laptop, ~1 min |
+| 3 | Train NG-SAC-M, static penalty, ours_act (300 episodes, seeds 0-4) | `python -m experiments.train --config configs/sev.yaml --method <method> [--beta 0.2] --seed <s> --episodes 300 --device cuda` | GPU, hours each |
+| 4 | Evaluate a run (eval / validation / test2 split) | `python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/<run> --split <split>` | laptop, minutes |
+| 5 | Targets (D11, D14, D17) | `python -m experiments.theta --config configs/sev.yaml --freeze`; same with `--parity`; with `--noinv` | seconds |
+| 6 | Step B SHAP, D15 statistics | `python -m experiments.shap_select --config configs/sev.yaml`; `python -m experiments.act_select --config configs/sev.yaml` | ~30 min / seconds |
+| 7 | beta selection (validation) | `python -m experiments.select_beta --config configs/sev.yaml --method <method> ...` | seconds |
+| 8 | Step 4 tables (training-time methods) | `python -m experiments.analyze --config configs/sev.yaml [--split test2 --methods ...]` | minutes |
+| 9 | SGDS model fit + validation ablations | `python -m experiments.sgds_run --refit --split validation --runs 10 --variants off final rescue minimal uniform random speed --tag abl` | laptop, ~15 min |
+| 10 | SGDS settings (validation) | `python -m experiments.sgds_select` | laptop, ~10-15 min |
+| 11 | SGDS test2 runs + statistics | final, compare, act, base, noise05, noise10, then `python -m experiments.sgds_stats --tags ...` (exact commands: docs/PROGRESS.md, Nov 18 refactor entry) | laptop CPU, ~1 s per shift |
+
+SGDS outputs (`results/sev/sgds/`, tag = `<split>_r<runs>_<tag>`): `per_run_*.csv` (one row per shift),
+`seed_level_*.csv`, `summary_*.csv`, `summary_by_scenario_*.csv`, `shield_stats_*.csv` (override counts),
+`model_check_*.json` (completion-model accuracy on all 6 actions), `config_*.json`. `sgds_stats` writes
+`final_summary.csv`, `final_tests.csv` (Welch on seed means + paired Wilcoxon / Welch on runs, Holm) and
+`final_criteria.csv` (CLAUDE.md success criteria per scenario).
 
 ## 1. Setup (once per computer)
 
@@ -276,9 +337,13 @@ experiments/
   shap_select.py            Step B: SHAP selection (GradientExplainer), omega, xbar, kappa (D12), figures
                             (--candidates ctrl: load_s1-s5 only, shap_selection_ctrl.json, D13)
   runner.py                 runs a policy for full shifts and collects logs
-shap_shield/                D20 SGDS (decision-time shield over frozen NG-SAC-M): model, shield, run, select_settings,
-                            stats, test_sgds.py; outputs in shap_shield/results/ (see its README)
-tests/                      sanity checks (env, agent, reward add-ons)
+agents/sgds.py              D20 SGDS shield (main method): SGDSPolicy wrapper over a frozen base policy, variants, PriorityBase
+agents/sgds_model.py        D20 completion-time / energy model ([9] Eq. 5 form), refs E_ref / L_ref, model check
+experiments/sgds_run.py     SGDS evaluation (+ --compare: competitors with all seeds); outputs in results/sev/sgds/
+experiments/sgds_select.py  SGDS rho_min / budget on validation -> results/sev/sgds/chosen.json
+experiments/sgds_stats.py   SGDS test2 statistics and criteria (final_summary / final_tests / final_criteria.csv)
+shap_shield/                compatibility aliases of the SGDS modules above (old commands still work)
+tests/                      sanity checks (env, agent, reward add-ons, SGDS incl. equivalence; data/sgds_golden.json)
 results/                    outputs
 ```
 
@@ -415,11 +480,13 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   target and a SHAP price c_j for the choice; running-mean energy and latency of the shift are capped at
   budget x E_ref / L_ref (NG-SAC-M validation means). q_k vs the noinv targets (D17), window 200, as D18.
   Grid (validation only): rho_min in {0.3, 0.5, 0.7} x budget in {1.05, 1.08, 1.10}; chosen rho_min 0.5,
-  budget 1.10 (`shap_shield/results/chosen.json`, `select_grid.csv`). Design iterations disclosed: a first
-  prototype (`shap_shield/results/old_prototype/`) and the ablations rescue, minimal, uniform, random,
-  speed. test2 comparison: SGDS over NG-SAC-M seeds 0-4; every competitor with all its trained seeds
-  (`shap_shield.run --compare`, default list; ours_act_q_con screen = variant only). Code and full
-  description: `shap_shield/` (README there).
+  budget 1.10 (`results/sev/sgds/chosen.json`, `select_grid.csv`; also `sgds:` in configs/sev.yaml). Design
+  iterations disclosed: a first prototype (`results/sev/sgds/old_prototype/`) and the ablations rescue, minimal,
+  uniform, random, speed. test2 comparison: SGDS over NG-SAC-M seeds 0-4; every competitor with all its trained
+  seeds (`experiments.sgds_run --compare`, default list; ours_act_q_con screen = variant only). Option
+  `sgds.hard_budget` (default false = D20) also budget-checks the base action. Code: agents/sgds.py,
+  agents/sgds_model.py, experiments/sgds_*.py; description in section 0.1 (moved from shap_shield/ on Nov 18,
+  equivalence-tested).
 - **Diagnostic bounds** (ours, Nov 16; diagnostic only, never used for a choice): `experiments/bounds.py`
   fixes the message stream and host trajectory of a reference test2 run (default NG-SAC-M seed 0)
   and reports (a) the MILP optimum of on-time Urgent (HiGHS, 60 s per shift; unconstrained and with

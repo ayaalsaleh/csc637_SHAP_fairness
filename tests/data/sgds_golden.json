@@ -1,0 +1,284 @@
+{
+  "source": "shap_shield (pre-refactor code, Nov 18), validation seed 100, NG-SAC-M seed 0 / priority base",
+  "settings": {
+    "rho_min": 0.5,
+    "e_budget": 1.1,
+    "l_budget": 1.1,
+    "local_rule": "AU"
+  },
+  "eval_seed": 100,
+  "cases": [
+    {
+      "base": "ngsac0",
+      "variant": "off",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "552b7a940c5da039947305c8868d1aa880b3ff52059309e34b5443aab3738714",
+      "n": 500,
+      "on_time": 402,
+      "energy_sum": 566.9200000000001,
+      "stats": {
+        "overrides": 0,
+        "reserved_blocks": 0,
+        "local_rescues": 0,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "off",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "e4d42298699c76fb3068b25bea72f384fa9e3e5fc1fedc3e8e45fe60180006d2",
+      "n": 500,
+      "on_time": 327,
+      "energy_sum": 591.84,
+      "stats": {
+        "overrides": 0,
+        "reserved_blocks": 0,
+        "local_rescues": 0,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "rescue",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "e1ec771627605b68960128a1325d4fc224ff5db8cd616a2e708d5d175ab096d2",
+      "n": 500,
+      "on_time": 469,
+      "energy_sum": 563.84,
+      "stats": {
+        "overrides": 105,
+        "reserved_blocks": 0,
+        "local_rescues": 3,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "rescue",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "2cb3538085bae2994fca001bb7fb2497fd701ab9432be902b03da7107d82c9e3",
+      "n": 500,
+      "on_time": 384,
+      "energy_sum": 642.24,
+      "stats": {
+        "overrides": 153,
+        "reserved_blocks": 0,
+        "local_rescues": 20,
+        "budget_blocks": 3,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "minimal",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "c5e656378f2124da02713d9da495ec1a8517018a8634017c5441657dce545439",
+      "n": 500,
+      "on_time": 421,
+      "energy_sum": 554.84,
+      "stats": {
+        "overrides": 251,
+        "reserved_blocks": 215,
+        "local_rescues": 0,
+        "budget_blocks": 2,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "minimal",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "9025790f214ceea0734d31073b86805b1c10f62c698412ae47a6327900bcc1be",
+      "n": 500,
+      "on_time": 363,
+      "energy_sum": 628.9200000000001,
+      "stats": {
+        "overrides": 213,
+        "reserved_blocks": 107,
+        "local_rescues": 23,
+        "budget_blocks": 3,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "final",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "93459f9cf662de02c5c3f507053691c231560c7cb5f8470698563fb24bed9acc",
+      "n": 500,
+      "on_time": 443,
+      "energy_sum": 551.8399999999999,
+      "stats": {
+        "overrides": 302,
+        "reserved_blocks": 128,
+        "local_rescues": 0,
+        "budget_blocks": 9,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "final",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "3b12c5ab90704f0857af03df30cd1720b443fbee9a1893e7c6bd1e8613983852",
+      "n": 500,
+      "on_time": 397,
+      "energy_sum": 620.96,
+      "stats": {
+        "overrides": 369,
+        "reserved_blocks": 87,
+        "local_rescues": 24,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "uniform",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "23643f05478b8854e950c15bf7cf6c32584b9eeed4b437bad39cd104c76c008d",
+      "n": 500,
+      "on_time": 430,
+      "energy_sum": 622.28,
+      "stats": {
+        "overrides": 33,
+        "reserved_blocks": 375,
+        "local_rescues": 15,
+        "budget_blocks": 357,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "uniform",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "4012744b7f6d9d4ae63fcf28da7ffdb473dd052dfa21ae699b0c3d647a52c214",
+      "n": 500,
+      "on_time": 343,
+      "energy_sum": 625.72,
+      "stats": {
+        "overrides": 81,
+        "reserved_blocks": 290,
+        "local_rescues": 20,
+        "budget_blocks": 277,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "random",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "6af1fa8e99b6211ba89f2d5ce3e52f1ef2a53a48fe529eea69e658e4346d6774",
+      "n": 500,
+      "on_time": 455,
+      "energy_sum": 563.04,
+      "stats": {
+        "overrides": 316,
+        "reserved_blocks": 137,
+        "local_rescues": 0,
+        "budget_blocks": 20,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "random",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "21fe1fd708af2c4a84804b22dc9d5fde1371de60020ea81cd30f0def205bf076",
+      "n": 500,
+      "on_time": 382,
+      "energy_sum": 619.28,
+      "stats": {
+        "overrides": 400,
+        "reserved_blocks": 70,
+        "local_rescues": 17,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "speed",
+      "scenario": "Normal",
+      "noise": 0.0,
+      "actions_sha256": "f4451ec4c811fee2ae2aa60c01ae1b853bd6c92ae22d825943ff65742727353b",
+      "n": 500,
+      "on_time": 428,
+      "energy_sum": 560.96,
+      "stats": {
+        "overrides": 256,
+        "reserved_blocks": 194,
+        "local_rescues": 4,
+        "budget_blocks": 101,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "speed",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "ccdd7a09f5e706a3172ed525af3be987e7031f0433b6d633ef3736391d7b56a9",
+      "n": 500,
+      "on_time": 389,
+      "energy_sum": 618.24,
+      "stats": {
+        "overrides": 369,
+        "reserved_blocks": 83,
+        "local_rescues": 24,
+        "budget_blocks": 1,
+        "messages": 500
+      }
+    },
+    {
+      "base": "priority",
+      "variant": "final",
+      "scenario": "MassCasualty",
+      "noise": 0.0,
+      "actions_sha256": "7c5f767f6d7c6f8f3276f0d5d3c838d6085ee893f470abb80692bec7cd472ad8",
+      "n": 500,
+      "on_time": 332,
+      "energy_sum": 668.48,
+      "stats": {
+        "overrides": 205,
+        "reserved_blocks": 0,
+        "local_rescues": 10,
+        "budget_blocks": 4,
+        "messages": 500
+      }
+    },
+    {
+      "base": "ngsac0",
+      "variant": "final",
+      "scenario": "COVIDWave",
+      "noise": 0.05,
+      "actions_sha256": "cf850b3abd2ff4b0bebabb07331a2429b17b8a6a618d7a0872c325a52b3aadc3",
+      "n": 500,
+      "on_time": 407,
+      "energy_sum": 590.72,
+      "stats": {
+        "overrides": 405,
+        "reserved_blocks": 129,
+        "local_rescues": 16,
+        "budget_blocks": 0,
+        "messages": 500
+      }
+    }
+  ]
+}
