@@ -1,0 +1,6 @@
+method,seed,overrides,reserved_blocks,local_rescues,budget_blocks,messages
+NG-SAC-M,0,0,0,0,0,60000
+NG-SAC-M,1,0,0,0,0,60000
+NG-SAC-M,2,0,0,0,0,60000
+NG-SAC-M,3,0,0,0,0,60000
+NG-SAC-M,4,0,0,0,0,60000
