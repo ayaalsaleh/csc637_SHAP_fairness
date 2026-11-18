@@ -1,0 +1,11 @@
+method,seed,overrides,reserved_blocks,local_rescues,budget_blocks,messages
+ours_act_b0.2,0,0,0,0,0,60000
+SGDS-final@ours_act_b0.2,0,40276,14369,898,425,60000
+ours_act_b0.2,1,0,0,0,0,60000
+SGDS-final@ours_act_b0.2,1,40354,14275,952,444,60000
+ours_act_b0.2,2,0,0,0,0,60000
+SGDS-final@ours_act_b0.2,2,41023,14527,965,405,60000
+ours_act_b0.2,3,0,0,0,0,60000
+SGDS-final@ours_act_b0.2,3,40215,14663,868,478,60000
+ours_act_b0.2,4,0,0,0,0,60000
+SGDS-final@ours_act_b0.2,4,38543,10951,944,501,60000
