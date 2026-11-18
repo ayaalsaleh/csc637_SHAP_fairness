@@ -1,0 +1,15 @@
+{
+  "source": "NG-SAC-M seeds [0, 1, 2], validation logs",
+  "E_ref": {
+    "Normal": 1.1193626666666667,
+    "FluOutbreak": 1.1196386666666667,
+    "COVIDWave": 1.1279013333333334,
+    "MassCasualty": 1.1313373333333334
+  },
+  "L_ref": {
+    "Normal": 0.5368829198220585,
+    "FluOutbreak": 0.5779997882312692,
+    "COVIDWave": 0.6260630494074212,
+    "MassCasualty": 0.682701340544468
+  }
+}

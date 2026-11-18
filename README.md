@@ -276,6 +276,8 @@ experiments/
   shap_select.py            Step B: SHAP selection (GradientExplainer), omega, xbar, kappa (D12), figures
                             (--candidates ctrl: load_s1-s5 only, shap_selection_ctrl.json, D13)
   runner.py                 runs a policy for full shifts and collects logs
+shap_shield/                D20 SGDS (decision-time shield over frozen NG-SAC-M): model, shield, run, select_settings,
+                            stats, test_sgds.py; outputs in shap_shield/results/ (see its README)
 tests/                      sanity checks (env, agent, reward add-ons)
 results/                    outputs
 ```
@@ -404,6 +406,20 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   train_log.csv (lambda_s, lambda_s_next, energy_ratio_ref, addon_energy). Code:
   `reward/act_reward.ConActReward`; runs `runs/ours_act_q_con_b<β>_eta<η>_seed<s>`;
   `select_beta --betas ... --etas ...` searches the β × η grid (parity targets, same rule).
+- **D20 — SGDS, SHAP-Guided Deadline Shield** (Nakhoul, Nov 18; branch sgds-shield, merged on
+  merge-sgds; second form of the correction, at decision time instead of training time):
+  model-based decision-time layer over frozen NG-SAC-M; selected on validation with the noinv CTFI and the +10% energy/latency rule; tuning grid and design iterations disclosed; NG-SAC-M's own action is never budget-blocked; local actions replaced when a server is predicted on time.
+  Details: a completion-time model (least squares on NG-SAC-M's validation logs, regressors in the form of
+  [9] Eq. 5) predicts latency and energy of all 6 actions from the 16 observed features; SHAP (Step B
+  mean |Delta| of load_s1-s5 per class, `shap_selection.json`) sets server reservations for classes below
+  target and a SHAP price c_j for the choice; running-mean energy and latency of the shift are capped at
+  budget x E_ref / L_ref (NG-SAC-M validation means). q_k vs the noinv targets (D17), window 200, as D18.
+  Grid (validation only): rho_min in {0.3, 0.5, 0.7} x budget in {1.05, 1.08, 1.10}; chosen rho_min 0.5,
+  budget 1.10 (`shap_shield/results/chosen.json`, `select_grid.csv`). Design iterations disclosed: a first
+  prototype (`shap_shield/results/old_prototype/`) and the ablations rescue, minimal, uniform, random,
+  speed. test2 comparison: SGDS over NG-SAC-M seeds 0-4; every competitor with all its trained seeds
+  (`shap_shield.run --compare`, default list; ours_act_q_con screen = variant only). Code and full
+  description: `shap_shield/` (README there).
 - **Diagnostic bounds** (ours, Nov 16; diagnostic only, never used for a choice): `experiments/bounds.py`
   fixes the message stream and host trajectory of a reference test2 run (default NG-SAC-M seed 0)
   and reports (a) the MILP optimum of on-time Urgent (HiGHS, 60 s per shift; unconstrained and with
