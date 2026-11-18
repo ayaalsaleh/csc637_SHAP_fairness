@@ -8,6 +8,7 @@ No training, no simulation: every figure reads only saved files
   results/sev/runs/*/train_log.csv training curves (experiments.train)
   results/sev/shap_selection.json  Step B SHAP selection (experiments.shap_select)
   results/sev/theta_*.json         targets (D11, D14, D17)
+  results/sev/outage/              D21 ServerOutage stress test, test2 (experiments.outage)
 Final-comparison figures use the test2 split (seeds 200-229); a figure that uses validation data says so in
 its title or caption. Error bars = std over training seeds (seed means, D5); methods with one seed (rules)
 have no error bar. A figure whose data is missing is skipped and listed in figures_index.md.
@@ -830,12 +831,55 @@ def fig_urgent_delta(p, plt):
         "Welch confidence interval (no interval for methods with one seed); n = training seeds.")
 
 
+OUTAGE_METHODS = ["NG-SAC-M", "priority_rule", "static_penalty_b0.2", "ours_act_b0.2", "SGDS-final",
+                  "SGDS-random", "SGDS-speed"]
+
+
+def fig_outage(p, plt):
+    """D21 ServerOutage stress test (ours): on-time rate per class with and without the outage, per method.
+    Data: outage/seed_level.csv (experiments.outage --analyze; test2, outage-free rows = saved test2 runs)."""
+    sm = pd.read_csv(p.need("outage/seed_level.csv"))
+    ms = [m for m in OUTAGE_METHODS if m in set(sm["method"])]
+    fig, axs = plt.subplots(2, 1, figsize=(DBL_W, 4.3), sharey=True)
+    w = 0.13
+    for ax, base in zip(axs, ("Normal", "MassCasualty")):
+        for i, m in enumerate(ms):
+            for c, k in enumerate(CLASSES):
+                for o, sc in enumerate((base, f"{base}+Outage")):
+                    v = sm[(sm["method"] == m) & (sm["scenario"] == sc)][f"D_{k[0]}"]
+                    if v.empty:
+                        continue
+                    x = i + (2 * c + o - 2.5) * w
+                    col = CLASS_RAMP[k]
+                    err = v.std() if len(v) > 1 else None
+                    ax.bar(x, v.mean(), w, color=col if o else "white", edgecolor=col, lw=0.6,
+                           hatch="" if o else "//////", yerr=err,
+                           error_kw={"elinewidth": 0.5, "capsize": 1.0, "ecolor": INK})
+        ax.set_xticks(range(len(ms)))
+        ax.set_xticklabels([f"SGDS-{label(m)}" if m in ABL[1:] else label(m) for m in ms], fontsize=6)
+        ax.set_ylim(0, 1)
+        ax.set_ylabel("On-time share $D_k$")
+        ax.set_title(f"{base}: without vs with server 1 down (steps 167-333)")
+        _style(ax)
+    from matplotlib.patches import Patch
+    h = [Patch(facecolor=CLASS_RAMP[k], edgecolor=CLASS_RAMP[k], label=f"{k}, outage") for k in CLASSES]
+    h += [Patch(facecolor="white", edgecolor=CLASS_RAMP[k], hatch="//////", label=f"{k}, no outage")
+          for k in CLASSES]
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    _legend(fig, h, [x.get_label() for x in h], ncol=6, y=0.93)
+    return fig, ["outage/seed_level.csv"], (
+        "ServerOutage stress test (D21, unseen, test2, no retraining or retuning): on-time share per class without "
+        "(hatched) and with (solid) server 1 down for steps 167-333, Normal and MassCasualty mixes; error bars = "
+        "std over training seeds (the priority rule has one seed).")
+
+
 FIGS = {
     "main_classes": fig_main_classes, "ctfi": fig_ctfi, "tradeoff": fig_tradeoff,
     "sgds_ablation": fig_sgds_ablation, "noise": fig_noise, "base_policies": fig_base_policies,
     "reward_ablation": fig_reward_ablation, "class_gap": fig_class_gap, "cost_ratios": fig_cost_ratios,
     "guardrails": fig_guardrails, "shap": fig_shap, "gap_diagnostic": fig_gap_diagnostic, "bounds": fig_bounds,
     "training": fig_training, "overrides": fig_overrides, "urgent_delta": fig_urgent_delta,
+    "outage": fig_outage,
 }
 NOT_POSSIBLE = {   # parts of the requested figures that the saved files cannot support (listed in the index)
     "overrides": "per-scenario and per-class override rates: sgds_run saves only per-seed shield counters "

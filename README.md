@@ -342,6 +342,7 @@ agents/sgds_model.py        D20 completion-time / energy model ([9] Eq. 5 form),
 experiments/sgds_run.py     SGDS evaluation (+ --compare: competitors with all seeds); outputs in results/sev/sgds/
 experiments/sgds_select.py  SGDS rho_min / budget on validation -> results/sev/sgds/chosen.json
 experiments/sgds_stats.py   SGDS test2 statistics and criteria (final_summary / final_tests / final_criteria.csv)
+experiments/outage.py       D21 ServerOutage stress test (existing models, test2); outputs in results/sev/outage/
 shap_shield/                compatibility aliases of the SGDS modules above (old commands still work)
 tests/                      sanity checks (env, agent, reward add-ons, SGDS incl. equivalence; data/sgds_golden.json)
 results/                    outputs
@@ -487,6 +488,14 @@ give them). Changed Nov 11 after the Step 2a review (was 2 × 256 for all three)
   `sgds.hard_budget` (default false = D20) also budget-checks the base action. Code: agents/sgds.py,
   agents/sgds_model.py, experiments/sgds_*.py; description in section 0.1 (moved from shap_shield/ on Nov 18,
   equivalence-tested).
+- **D21 — ServerOutage stress test** (Aya, Nov 18; pre-registered before any result): unseen stress test: server 1 down for steps 167-333 of the shift; tasks sent to it while down are undelivered; its observed load ratio is 1.0 while down; class mixes of Normal and MassCasualty; evaluated on test2 seeds 200-229 with trained models and validation-chosen settings, no retraining or retuning.
+  Implementation: opt-in env option, used only by scenarios named `<base>+Outage` (`Normal+Outage`,
+  `MassCasualty+Outage`; configs/sev.yaml `outage: {server: 1, start: 167, end: 333}`, steps inclusive,
+  0-indexed); a send to the down server is undelivered (failure_reason `outage`, send energy spent, no load
+  added); the priority rule's least-loaded choice uses the same observed ratio 1.0. Every other scenario is
+  byte-identical (tests/test_outage.py). SGDS keeps its completion-time model (not refitted), settings, and
+  the base scenario's targets and E_ref/L_ref. Code: experiments/outage.py; outputs in `results/sev/outage/`;
+  figure `experiments.figures --fig outage`.
 - **Diagnostic bounds** (ours, Nov 16; diagnostic only, never used for a choice): `experiments/bounds.py`
   fixes the message stream and host trajectory of a reference test2 run (default NG-SAC-M seed 0)
   and reports (a) the MILP optimum of on-time Urgent (HiGHS, 60 s per shift; unconstrained and with

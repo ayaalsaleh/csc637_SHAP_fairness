@@ -35,6 +35,21 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-18: D21 ServerOutage stress test (pre-registered; existing models, test2, no training or tuning)
+- D21 (fixed before any result): "unseen stress test: server 1 down for steps 167-333 of the shift; tasks sent to it while down are undelivered; its observed load ratio is 1.0 while down; class mixes of Normal and MassCasualty; evaluated on test2 seeds 200-229 with trained models and validation-chosen settings, no retraining or retuning".
+- Changed: env/hospital_env.py (opt-in outage: scenarios `<base>+Outage` only, split_scenario, _update_outage; send to the down server = undelivered, reason `outage`, send energy spent, no load added, latency NaN; no random draws);
+  env/servers.py (`down`; ratios() and least_loaded() use the observed ratio 1.0 for a down server); configs/sev.yaml (`outage: {server: 1, start: 167, end: 333}`, inclusive, 0-indexed);
+  experiments/outage.py (new: groups ngsac / sgds / compare + --analyze; BaseScenario wrapper gives SGDS the base scenario's targets and E_ref/L_ref);
+  experiments/figures.py (fig17 `outage`); tests/test_outage.py (new, 7 tests); tests/test_step2g.py, test_step2h.py (config equality ignores `outage`); README.md, CLAUDE.md (D21).
+- Byte-identity: with the option off, the priority rule reproduces the saved validation logs exactly (all columns; test_outage.py); the SGDS re-run on Normal/MassCasualty (900 shifts) matches sgds/per_run_test2_r30_final.csv to 2.2e-16 (CSV rounding); the sgds golden-action test still passes.
+- Commands: `python -m experiments.outage --group sgds --seeds <s>` (s = 0..4, parallel), `--group ngsac`, `--group compare` (~13 min wall, 7 processes); `python -m experiments.outage --analyze`; `python -m experiments.figures --fig outage`; `python -m pytest -q` -> 158 passed, 1 skipped (298 s).
+- Results (results/sev/outage/summary.csv; D_U / CTFI_noinv; change vs same method without outage):
+  Normal+Outage: NG-SAC-M 0.414 / 0.465 (-0.068 / -0.085); priority 0.746 / 0.319 (-0.040 / +0.001); static_penalty 0.504 / 0.581 (-0.085 / -0.108); ours_act 0.522 / 0.605 (-0.057 / -0.071); SGDS-final 0.698 / 0.829 (-0.136 / -0.166), energy x1.004, latency x1.054 vs NG-SAC-M, overrides 56.9 %; SGDS-random 0.671 / 0.797; SGDS-speed 0.616 / 0.731.
+  MassCasualty+Outage: NG-SAC-M 0.422 / 0.492 (-0.053 / -0.070); priority 0.382 / 0.347; static_penalty 0.469 / 0.557; ours_act 0.496 / 0.593; SGDS-final 0.647 / 0.801 (-0.101 / -0.127), energy x1.080, latency x0.958, overrides 68.6 %; SGDS-random 0.607 / 0.752; SGDS-speed 0.645 / 0.799.
+  SGDS-final vs NG-SAC-M: D_U and CTFI higher in both outage scenarios (Welch seed means, Holm p <= 0.0001; paired Wilcoxon p < 0.0001); guardrails >= 0.997 x NG-SAC-M. Every method loses D_U with the outage (vs_no_outage, Holm p < 0.05); SGDS loses the most in absolute terms (-0.10 to -0.14) but stays highest.
+- Problems / questions for Aya: (1) "server 1" = action 1 / load_s1 (index 0). (2) Lost sends are charged the send energy, like a connectivity failure (our choice, documented). (3) The priority rule's least-loaded choice sees the observed 1.0, so it never sends to the down server (0 % drops); NG-SAC-M drops 3.3-4.0 % of messages there. (4) SGDS-speed vs SGDS-final in MassCasualty+Outage: D_U 0.645 vs 0.647 (SHAP ablation gap almost gone in that scenario).
+- Next: send results/sev/outage/summary.csv, tests.csv, config.json and figures/paper/fig17_outage.png to the analysis chat; decide whether D21 goes into the paper (robustness paragraph) or the poster only.
+
 ### 2026-11-18: Step 5: paper/poster figures and LaTeX tables (code only, from saved result files)
 - No training, no new experiments. env/, fairness/, theta files, calibration, seeds, methods and D1-D20 unchanged. Nothing committed.
 - Changed (new): experiments/figures.py (16 figures, one function each; CLI `--all` / `--fig <name>`; matplotlib only;

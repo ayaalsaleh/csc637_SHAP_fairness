@@ -1,0 +1,71 @@
+{
+  "decision": "D21",
+  "outage": {
+    "server": 1,
+    "start": 167,
+    "end": 333
+  },
+  "scenarios": [
+    "Normal+Outage",
+    "MassCasualty+Outage"
+  ],
+  "split": "test2",
+  "eval_seeds": [
+    200,
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207,
+    208,
+    209,
+    210,
+    211,
+    212,
+    213,
+    214,
+    215,
+    216,
+    217,
+    218,
+    219,
+    220,
+    221,
+    222,
+    223,
+    224,
+    225,
+    226,
+    227,
+    228,
+    229
+  ],
+  "theta": "theta_noinv.json (base scenario)",
+  "sgds_settings": {
+    "rho_min": 0.5,
+    "e_budget": 1.1,
+    "l_budget": 1.1,
+    "local_rule": "AU",
+    "hard_budget": false
+  },
+  "parts": [
+    "per_run_compare_s01234.csv",
+    "per_run_ngsac_s01234.csv",
+    "per_run_sgds_s0.csv",
+    "per_run_sgds_s1.csv",
+    "per_run_sgds_s2.csv",
+    "per_run_sgds_s3.csv",
+    "per_run_sgds_s4.csv"
+  ],
+  "without_outage_from": [
+    "per_run_test2_r30_final.csv",
+    "per_run_test2_r30_compare.csv"
+  ],
+  "reproduction_check": {
+    "rows_compared": 900,
+    "rows_rerun": 900,
+    "max_abs_diff": 2.220446049250313e-16
+  }
+}

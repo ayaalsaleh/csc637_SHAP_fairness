@@ -43,6 +43,7 @@ def test_scope_values_in_configs():
     assert (b.pop("setting"), s.pop("setting")) == ("sev_both", "sev")
     b["patients"].pop("severity_scope"), s["patients"].pop("severity_scope")
     s.pop("sgds")                       # D20 shield settings: main (sev) setting only
+    s.pop("outage")                     # D21 stress-test outage: main (sev) setting only
     assert b == s
 
 

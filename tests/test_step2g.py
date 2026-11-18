@@ -111,6 +111,7 @@ def test_sev_config_matches_default_except_setting_a_and_scope():
     assert d["patients"].pop("severity_scope") == "both" and s["patients"].pop("severity_scope") == "offload"
     d.pop("setting"), s.pop("setting")
     s.pop("sgds")                       # D20 shield settings: main (sev) setting only
+    s.pop("outage")                     # D21 stress-test outage: main (sev) setting only
     assert d == s
 
 

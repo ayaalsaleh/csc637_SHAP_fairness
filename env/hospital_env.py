@@ -37,6 +37,18 @@ FEATURES = [
 
 SEVERITY_SCOPES = ("both", "offload")
 
+# D21 (ours, pre-registered stress test, Nov 18): a scenario named "<base>+Outage" uses the class mix and
+# arrivals of <base> and switches on the outage of cfg["outage"] (configs/sev.yaml: server 1 down for steps
+# 167-333). Any other scenario name leaves the env exactly as before (opt-in, default off).
+OUTAGE_SUFFIX = "+Outage"
+
+
+def split_scenario(name):
+    """(base scenario, outage on?) of a scenario name (D21): "Normal+Outage" -> ("Normal", True)."""
+    if name.endswith(OUTAGE_SUFFIX):
+        return name[: -len(OUTAGE_SUFFIX)], True
+    return name, False
+
 
 def severity_scope(cfg):
     """patients.severity_scope (ours, Step 2h, D10): where the severity factor (1 + a HSS)
@@ -82,10 +94,18 @@ class HospitalEnv(gym.Env):
         self.rng = np.random.default_rng(seed)
         if options and "scenario" in options:
             self.scenario = options["scenario"]
+        base, outage_on = split_scenario(self.scenario)
+        self.outage = None                                  # D21: off unless the scenario is "<base>+Outage"
+        if outage_on:
+            spec = (options or {}).get("outage") or self.cfg.get("outage")
+            if not spec:
+                raise ValueError(f"scenario {self.scenario!r} needs an outage: section in the config (D21)")
+            self.outage = {"j": int(spec["server"]) - 1, "start": int(spec["start"]), "end": int(spec["end"])}
         self.t = 0
         self.devices.reset(self.rng)
         self.servers.reset()
-        self.conditions = assign_conditions(self.rng, self._mix(self.scenario),
+        self._update_outage()
+        self.conditions = assign_conditions(self.rng, self._mix(base),
                                             self.cfg["patients"]["P"])
         self.host = None
         if self.mode == "host":
@@ -119,6 +139,11 @@ class HospitalEnv(gym.Env):
         else:
             self.handler = self.host
         self.migrated = False
+
+    def _update_outage(self):
+        """D21: mark the outage server as down for steps start..end (inclusive) of the shift. No random draws."""
+        o = self.outage
+        self.servers.down = o["j"] if o is not None and o["start"] <= self.t <= o["end"] else None
 
     # ------------------------------------------------------------------ state
     def _obs(self):
@@ -190,7 +215,11 @@ class HospitalEnv(gym.Env):
             if self.migrated:
                 latency += self.rng.uniform(*cfg["migration"]["t_mig"])
                 energy += cfg["migration"]["e_mig"]
-            if h is not None and d.conn[h] < cfg["devices"]["weak"]["conn_below"]:
+            if action > 0 and self.servers.down == action - 1:
+                # D21 (ours): sent to the down server -> undelivered; the send energy is spent (as for a
+                # connectivity failure), the server does not process it (no load added), no latency
+                reason, latency, sent_to = "outage", np.nan, None
+            elif h is not None and d.conn[h] < cfg["devices"]["weak"]["conn_below"]:
                 reason = "connectivity"
             else:
                 delivered = True
@@ -218,6 +247,7 @@ class HospitalEnv(gym.Env):
 
         self.t += 1
         d.advance(self.t)
+        self._update_outage()
         terminated = self.t >= self.T
         if not terminated:
             self._new_message()

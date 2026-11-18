@@ -22,6 +22,7 @@ class Servers:
     def reset(self):
         self.history = deque(maxlen=self.window)  # one vector of counts per step
         self.load = np.zeros(self.S)
+        self.down = None   # D21 (ours, stress test): index of a server that is down now, set by the env; None = all up
 
     def end_step(self, sent_to=None):
         """Record this step's assignment and refresh n_j over the last `window` steps."""
@@ -52,7 +53,15 @@ class Servers:
         return float(total)
 
     def ratios(self):
-        return np.minimum(self.load / self.cap, 1.0)
+        """Observed load ratios min(n_j / c_j, 1). D21 (ours): a down server is observed as full (1.0)."""
+        r = np.minimum(self.load / self.cap, 1.0)
+        if self.down is not None:
+            r[self.down] = 1.0
+        return r
 
     def least_loaded(self):
-        return int(np.argmin(self.load / self.cap))
+        """Lowest n_j / c_j. D21 (ours): a down server counts with its observed ratio 1.0."""
+        r = self.load / self.cap
+        if self.down is not None:
+            r[self.down] = 1.0
+        return int(np.argmin(r))

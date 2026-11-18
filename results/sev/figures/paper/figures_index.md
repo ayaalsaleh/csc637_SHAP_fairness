@@ -20,6 +20,7 @@ Made by `python -m experiments.figures --all` from saved result files only (path
 | fig14_training.pdf / fig14_training.png | `runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv` | Training curves: per-episode Urgent on-time rate and MDR, rolling mean over 20 episodes (5 cycles of the 4 scenarios, D3); thin lines = training seeds, bold = mean over seeds; n = seeds. |
 | fig15_overrides.pdf / fig15_overrides.png | `sgds/shield_stats_test2_r30_*.csv` | SGDS intervention rates on test2 (all scenarios pooled): share of messages where the shield overrode the base action, rescued a local action, or had an override blocked by the energy/latency budget; error bars = std over base seeds. Per-scenario and per-class rates are not available (no SGDS message logs saved). |
 | fig16_urgent_delta.pdf / fig16_urgent_delta.png | `sgds/seed_level_test2_r30_*.csv` | Change in Urgent on-time rate vs NG-SAC-M on test2 per scenario: difference of seed means with a 95 % Welch confidence interval (no interval for methods with one seed); n = training seeds. |
+| fig17_outage.pdf / fig17_outage.png | `outage/seed_level.csv` | ServerOutage stress test (D21, unseen, test2, no retraining or retuning): on-time share per class without (hatched) and with (solid) server 1 down for steps 167-333, Normal and MassCasualty mixes; error bars = std over training seeds (the priority rule has one seed). |
 
 ## Skipped
 

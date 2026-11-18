@@ -183,3 +183,9 @@ sgds:                       # D20 SGDS shield over a frozen base policy (main se
   fit_seeds: [0, 1, 2]      # NG-SAC-M seeds whose validation logs fit the completion-time model and E_ref/L_ref  D20
   rho_grid: [0.3, 0.5, 0.7]       # validation grid for rho_min (experiments/sgds_select.py)                   D20
   budget_grid: [1.05, 1.08, 1.10] # validation grid for e_budget = l_budget                                    D20
+
+outage:                     # D21 unseen stress test (pre-registered, Nov 18); used ONLY by scenarios named
+                            # "<base>+Outage" (env/hospital_env.py split_scenario); every other scenario is unchanged
+  server: 1                 # server 1 (action 1, load_s1) is down
+  start: 167                # first step of the outage (0-indexed steps of the 500-step shift)
+  end: 333                  # last step of the outage (inclusive): the middle third of the shift

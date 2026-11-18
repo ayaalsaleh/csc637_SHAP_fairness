@@ -1,0 +1,13 @@
+method,seed,scenario,overrides,reserved_blocks,local_rescues,budget_blocks,messages
+SGDS-final,4,Normal+Outage,7966,5853,41,2478,15000
+SGDS-final,4,MassCasualty+Outage,10165,1669,513,28,15000
+SGDS-final,4,Normal,9709,4319,5,460,15000
+SGDS-final,4,MassCasualty,10462,2016,569,1,15000
+SGDS-random,4,Normal+Outage,7470,7155,60,3915,15000
+SGDS-random,4,MassCasualty+Outage,10241,1962,428,93,15000
+SGDS-random,4,Normal,9411,5924,26,1533,15000
+SGDS-random,4,MassCasualty,10596,2061,503,9,15000
+SGDS-speed,4,Normal+Outage,4582,10939,251,7716,15000
+SGDS-speed,4,MassCasualty+Outage,8764,3112,570,863,15000
+SGDS-speed,4,Normal,7255,8524,221,4630,15000
+SGDS-speed,4,MassCasualty,9987,2768,701,201,15000
