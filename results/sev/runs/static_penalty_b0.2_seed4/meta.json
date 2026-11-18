@@ -1,0 +1,26 @@
+{
+  "method": "static_penalty",
+  "seed": 4,
+  "beta": 0.2,
+  "episodes_done": 300,
+  "n_state": 16,
+  "episodes_total": 300,
+  "total_steps": 150000,
+  "git_commit": "de4f7ca",
+  "setting": "sev",
+  "severity_a": 0.9110182580240892,
+  "severity_scope": "offload",
+  "l_loc": 1.3553658895137695,
+  "l_off": 0.33945789492916106,
+  "machine": "Aya",
+  "device": "cuda",
+  "train_rng": {
+    "bit_generator": "PCG64",
+    "state": {
+      "state": 247718820953972344305941438123129753188,
+      "inc": 278272906083703887290699702293328866393
+    },
+    "has_uint32": 0,
+    "uinteger": 1636004705
+  }
+}
