@@ -1,0 +1,107 @@
+{
+ "done": {
+  "fig01_main_classes": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare}.csv",
+    "theta_noinv.json"
+   ],
+   "On-time delivery rate per urgency class and scenario on test2 (seeds 200-229, 30 runs per seed); bars = mean over training seeds, error bars = std over training seeds (priority rule: 1 seed, none); dashed = noinv target (D17, frozen from validation logs)."
+  ],
+  "fig02_ctfi": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare}.csv"
+   ],
+   "Class-target fairness index (CTFI) per scenario on test2 under the primary noinv targets (a) and, as sensitivity, the frozen (b) and parity (c) targets (all frozen from validation logs); error bars = std over training seeds."
+  ],
+  "fig03_tradeoff": [
+   [
+    "sgds/seed_level_test2_r30_*.csv",
+    "bounds/bounds_shifts.csv (milp_e110)",
+    "beta_*.json",
+    "sgds/select_grid.csv"
+   ],
+   "Urgent on-time rate vs energy ratio (method energy / NG-SAC-M energy, same scenario) for every method and variant on test2 (a-d; error bars = std over training seeds; points with ratio > 1.32 are listed as text in the panel); star = MILP within-budget bound on 10 fixed test2 shifts of NG-SAC-M seed 0 (diagnostic); (e) validation screen (100-episode runs, seeds 0-1, and the SGDS validation grid; no error bars)."
+  ],
+  "fig04_sgds_ablation": [
+   [
+    "sgds/seed_level_test2_r30_final.csv"
+   ],
+   "SGDS ablation on test2 (mean over the 4 scenarios; NG-SAC-M seeds 0-4 as base): CTFI (noinv) and Urgent on-time rate; error bars = std over the 5 base seeds; 'E' = energy ratio vs NG-SAC-M (mean over scenarios); dashed = NG-SAC-M."
+  ],
+  "fig05_noise": [
+   [
+    "sgds/seed_level_test2_r30_{final,noise05,noise10}.csv"
+   ],
+   "Robustness of SGDS to errors in its completion-time model on test2 (mean over scenarios): Gaussian noise (std 0, 0.05, 0.10 s) added to the predicted latencies; NG-SAC-M does not use the predictions and is shown as reference; error bars = std over the 5 NG-SAC-M base seeds."
+  ],
+  "fig06_base_policies": [
+   [
+    "sgds/seed_level_test2_r30_{final,act,base}.csv"
+   ],
+   "SGDS over three base policies on test2 (mean over scenarios): the base policy alone vs with the SGDS shield; n = training seeds of the base (priority rule in host mode, 1 seed, no error bar); error bars = std over training seeds."
+  ],
+  "fig07_reward_ablation": [
+   [
+    "sgds/seed_level_test2_r30_compare.csv"
+   ],
+   "Reward-term ablation (D15) on test2: action-aware SHAP term (ours_act) vs constant factor (v1_act) and one random non-server feature (v2_act), all beta 0.2, 300 episodes; n = training seeds; error bars = std over training seeds."
+  ],
+  "fig08_class_gap": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare}.csv"
+   ],
+   "Gap between Informative and Urgent on-time rate per scenario (a) and number of priority inversions (D_U < D_A, D_A < D_I; mean over scenarios) (b) on test2; error bars = std over training seeds."
+  ],
+  "fig09_cost_ratios": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare}.csv"
+   ],
+   "Mean energy and latency per message relative to NG-SAC-M (same scenario) on test2; dashed = +10 % limit of the success criteria; triangles at the top edge = values above 1.3 (printed); error bars = std over training seeds."
+  ],
+  "fig10_guardrails": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare}.csv"
+   ],
+   "Guardrails on test2: Jain index of on-time delivery across device types (a) and across the 50 patients (b), relative to NG-SAC-M; dashed = 0.95 limit of the success criteria; error bars = std over training seeds."
+  ],
+  "fig11_shap": [
+   [
+    "shap_selection.json",
+    "sgds/chosen.json"
+   ],
+   "SHAP diagnosis of NG-SAC-M (Step B, validation logs, 3 seeds): (a) mean |Delta| between late and on-time messages per feature and class, server-load features shaded; (b) SGDS per-class server weights rho (load_s1-s5 |Delta|, max-normalised) and the validation-selected reservation threshold rho_min."
+  ],
+  "fig12_gap_diagnostic": [
+   [
+    "diagnose_gap/diagnose_gap.csv"
+   ],
+   "Gap diagnostic on validation logs (pooled over scenarios): (a) action shares per class (local, servers s1-s5, s1 fastest) for the policies and the within-budget MILP solution; (b) share of total energy spent per class (tick = share of messages); (c) share of late Urgent messages that some action could have delivered on time at the same state ('saveable'). 100 ep = 100-episode screen runs (seeds 0-1)."
+  ],
+  "fig13_bounds": [
+   [
+    "bounds/bounds_summary.csv",
+    "sgds/seed_level_test2_r30_final.csv"
+   ],
+   "Urgent on-time rate on test2 for NG-SAC-M and SGDS (mean over 5 seeds, error bars = std over seeds) and diagnostic bounds: earliest-finish rule in the environment (30 shifts) and MILP optimum on 10 fixed shifts of NG-SAC-M seed 0, with total energy <= 1.10 x that run (some shifts use the best heuristic when the time limit ended) and unconstrained."
+  ],
+  "fig14_training": [
+   [
+    "runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv"
+   ],
+   "Training curves: per-episode Urgent on-time rate and MDR, rolling mean over 20 episodes (5 cycles of the 4 scenarios, D3); thin lines = training seeds, bold = mean over seeds; n = seeds."
+  ],
+  "fig15_overrides": [
+   [
+    "sgds/shield_stats_test2_r30_*.csv"
+   ],
+   "SGDS intervention rates on test2 (all scenarios pooled): share of messages where the shield overrode the base action, rescued a local action, or had an override blocked by the energy/latency budget; error bars = std over base seeds. Per-scenario and per-class rates are not available (no SGDS message logs saved)."
+  ],
+  "fig16_urgent_delta": [
+   [
+    "sgds/seed_level_test2_r30_*.csv"
+   ],
+   "Change in Urgent on-time rate vs NG-SAC-M on test2 per scenario: difference of seed means with a 95 % Welch confidence interval (no interval for methods with one seed); n = training seeds."
+  ]
+ },
+ "skipped": {}
+}

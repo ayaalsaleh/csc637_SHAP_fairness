@@ -35,6 +35,25 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-18: Step 5: paper/poster figures and LaTeX tables (code only, from saved result files)
+- No training, no new experiments. env/, fairness/, theta files, calibration, seeds, methods and D1-D20 unchanged. Nothing committed.
+- Changed (new): experiments/figures.py (16 figures, one function each; CLI `--all` / `--fig <name>`; matplotlib only;
+  one color per method, colorblind-checked palette + hatches; PDF + 300 dpi PNG; figures_index.md/.json);
+  experiments/tables.py (booktabs: main_results, main_results_by_scenario, tests, sgds_ablation, settings + tables_index.md);
+  tests/test_figures.py (6 tests: --all on existing data, empty-folder skip, tables, recomputed means/std = sgds/final_summary.csv,
+  SGDS vs NG-SAC-M Holm p = sgds/final_tests.csv, Welch CI).
+- Data: test2 seed-level files sgds/seed_level_test2_r30_{final,compare,act,base,noise05,noise10}.csv (first tag wins, as sgds_stats);
+  validation only where labelled (Step B SHAP, gap diagnostic, beta screens, SGDS grid). Error bars = std over training seeds.
+- Commands: `python -m experiments.figures --all` (16 saved, 0 skipped); `python -m experiments.tables` (5 tables);
+  `python -m pytest -q tests/test_figures.py` -> 6 passed; `python -m pytest -q` -> 151 passed, 1 skipped (212 s).
+- Outputs: results/sev/figures/paper/fig01-fig16 *.pdf/*.png, figures_index.md; results/sev/figures/paper/tables/*.tex.
+- Problems / questions for Aya: (1) Fig 15 shows override / local-rescue / budget-block rates per SGDS variant only: the
+  per-scenario and per-class split needs SGDS message logs, which sgds_run does not save (listed in figures_index.md).
+  (2) Fig 5 "noise" = Gaussian noise on SGDS's predicted latency (std 0.05 / 0.10 s); NG-SAC-M is unaffected by design.
+  (3) results/sev/analysis/ is the old eval split (ours, v1-v3); it is not used (all final figures use the SGDS test2 files).
+  (4) The tests table leaves out the priority rule (1 seed, no Welch test).
+- Next: review the figures and tables (figures_index.md), pick the ones for the 6-page paper and the poster.
+
 ### 2026-11-18: Step 4s: SGDS (D20) integrated as the main method (refactor only, branch sgds-clean)
 - No training, no new results, no behaviour change. env/, fairness/, theta files, calibration files, seeds, D1-D20 and
   every other method unchanged. Branch `sgds-clean` (from main); nothing committed or pushed.

@@ -12,3 +12,7 @@ results/runs/*/ckpt.pt
 
 *.parquet
 ckpt.pt
+
+*.parquet
+ckpt.pt
+model_ep*.pt
