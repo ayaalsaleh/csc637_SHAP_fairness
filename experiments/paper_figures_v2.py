@@ -9,6 +9,14 @@ Every figure reads saved result files only (no training, no tuning):
   fig6_sgds_ablation   seed_level_test2_r30_final.csv
   fig7_shift_trace     results/sev/figures/final/data/trace_seed0_test2.parquet (experiments.figtrace_run)
   fig8_outage          results/sev/outage/seed_level.csv (D21)
+  fig9_urgent_scenario seed_level_test2_r30_{final,compare}.csv     (Nov 21, Aya: figs 9-14 added in this style)
+  fig10_noise          seed_level_test2_r30_{final,noise05,noise10}.csv
+  fig11_bounds         bounds/bounds_summary.csv + seed_level_test2_r30_final.csv
+  fig12_training       runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv
+  fig13/14_waterfall   shap/waterfall_seed0.npz (experiments.shap_plots: same rule, samples raised until
+                       |base + sum phi - logit| < 0.02)
+Method labels (Aya, Nov 21): NG-SAC-M [9], Priority rule, Static penalty, SHAP reward (run name ours_act),
+SGDS (ours).
 Test split = test2 (seeds 200-229, 30 shifts per training seed and scenario) unless a caption says validation.
 Error bars = std over training seeds (D5 seed means); the priority rule is deterministic (1 seed, no bar).
 Means and energy ratios equal results/sev/sgds/final_summary.csv (tests/test_paper_figures_v2.py).
@@ -52,7 +60,7 @@ STYLE = {   # method -> (legend label, color)
     "NG-SAC-M": ("NG-SAC-M [9]", SLATE),
     "priority_rule": ("Priority rule", SAND),
     "static_penalty_b0.2": ("Static penalty", TEAL),
-    "ours_act_b0.2": ("SHAP reward (ours_act)", TERRA),
+    "ours_act_b0.2": ("SHAP reward", TERRA),
     "SGDS-final": ("SGDS (ours)", INDIGO),
 }
 FEAT_LABEL = {
@@ -171,8 +179,8 @@ def fig1_shap_beeswarm():
     return {"caption": f"SHAP summary (beeswarm) of NG-SAC-M's actor for {len(p):,} Urgent messages (1,000 late, "
                        "1,000 on time; validation seeds 100-109, training seed 0). GradientExplainer, output = logit "
                        "of the chosen action, 256 class-stratified background states. Each dot is one message; "
-                       "color = feature value. Message class omitted (constant within the class).",
-            "source": "shap/phi_seed0.parquet"}
+                       "color = feature value. Message class omitted (constant within the class)." + additivity_sentence(),
+            "source": "shap/phi_seed0.parquet; additivity: shap/shap_values_seed{0,1,2}.npz"}
 
 
 def fig2_shap_gap():
@@ -281,19 +289,19 @@ def fig5_tradeoff():
     return {"caption": "Urgent on-time rate vs energy per message relative to NG-SAC-M on test2 (means over training "
                        "seeds and scenarios). Dashed = +10 % limit of the success criteria. Star = best "
                        "energy-capped (<= 1.10 x NG-SAC-M seed 0) MILP solution found on 10 fixed test2 shifts "
-                       "(diagnostic, 60 s limit per solve). Latency ratios: SGDS 0.992, static penalty 0.966, "
-                       "ours_act 0.962, priority rule 1.214.",
+                       "(diagnostic, 60 s limit per solve). Latency ratios: SGDS (ours) 0.992, static penalty 0.966, "
+                       "SHAP reward 0.962, priority rule 1.214.",
             "source": "sgds/seed_level_test2_r30_{final,compare}.csv, bounds/bounds_summary.csv (milp_e110)"}
 
 
 ABL = [  # (method, label)
-    ("SGDS-final", "SGDS (SHAP reservation + pricing)"),
+    ("SGDS-final", "SGDS (ours): reservation + pricing"),
     ("SGDS-random", "SHAP weights shuffled"),
     ("SGDS-speed", "Server speed instead of SHAP"),
     ("SGDS-minimal", "SHAP reservation only"),
     ("SGDS-rescue", "No SHAP (local rescue only)"),
     ("SGDS-uniform", "All servers weighted equally"),
-    ("NG-SAC-M", "NG-SAC-M, no shield"),
+    ("NG-SAC-M", "NG-SAC-M [9], no shield"),
 ]
 
 
@@ -348,8 +356,8 @@ def fig7_shift_trace():
         ends[m] = mu.iloc[-1]
     ax.axhline(th, color=INK, lw=0.7, ls=(0, (3, 2)))
     ax.text(0.1, th + 0.012, f"Urgent target ({th:.2f})", fontsize=6.5, va="bottom", ha="left", color=INK2)
-    ax.text(8.1, ends["SGDS-final"], "SGDS", color=INDIGO, fontsize=7, va="center", ha="left")
-    ax.text(8.1, ends["NG-SAC-M"], "NG-SAC-M", color=SLATE, fontsize=7, va="center", ha="left")
+    ax.text(8.1, ends["SGDS-final"], STYLE["SGDS-final"][0], color=INDIGO, fontsize=7, va="center", ha="left")
+    ax.text(8.1, ends["NG-SAC-M"], STYLE["NG-SAC-M"][0], color=SLATE, fontsize=7, va="center", ha="left")
     ax.set_xlim(0, 8)
     ax.set_xticks(range(0, 9))
     ax.set_ylim(0.3, 0.9)
@@ -385,15 +393,231 @@ def fig8_outage():
             "source": "outage/seed_level.csv"}
 
 
+# ------------------------------------------------------------------------------------------------ figs 9-14 (Nov 21)
+MARK = {"NG-SAC-M": "o", "priority_rule": "s", "static_penalty_b0.2": "^", "ours_act_b0.2": "v", "SGDS-final": "D"}
+
+
+def additivity_stats():
+    """|base + sum phi - logit| of the saved Step B SHAP values (shap_values_seed<s>.npz, 200 expected-gradient
+    samples), via experiments.shap_plots.additivity; cached in <OUT>/data/shap_additivity.json (ours)."""
+    f = OUT / "data" / "shap_additivity.json"
+    if f.exists():
+        return json.loads(f.read_text())
+    if not all((SEV / "shap" / f"shap_values_seed{s}.npz").exists() for s in (0, 1, 2)):
+        return None
+    from env import load_config
+    from experiments.shap_plots import additivity
+    a = additivity(load_config(str(ROOT / "configs" / "sev.yaml")), SEV, (0, 1, 2))
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(a, indent=1))
+    return a
+
+
+def additivity_sentence():
+    a = additivity_stats()
+    if not a:
+        return ""
+    a = a["pooled"]
+    return (f" With 200 expected-gradient samples per message the SHAP values are only approximately additive: "
+            f"|base + sum of SHAP - logit| has mean {a['mean']:.2f} and 95th percentile {a['p95']:.2f} over the "
+            f"{a['n']:,} explained messages (seeds 0-2).")
+
+
+def fig9_urgent_scenario():
+    """Urgent on-time D_U per scenario, one line per method (test2)."""
+    sl = seed_table()
+    fig, ax = plt.subplots(figsize=(W, H))
+    x = np.arange(len(SCEN))
+    for i, m in enumerate(METHODS):
+        r = [mean_std(sl[(sl["method"] == m) & (sl["scenario"] == s)], "D_U") for s in SCEN]
+        mu = np.array([a[0] for a in r])
+        e = np.array([np.nan if a[1] is None else a[1] for a in r], float)
+        xs = x + (i - 2) * 0.03
+        ax.plot(xs, mu, color=STYLE[m][1], marker=MARK[m], ms=4, lw=1.3, mew=0)
+        if np.isfinite(e).any():
+            ax.errorbar(xs, mu, yerr=np.nan_to_num(e), fmt="none", ecolor=STYLE[m][1], elinewidth=0.6)
+    ax.set_xticks(x)
+    ax.set_xticklabels([SC_LABEL[s].replace(" ", "\n") for s in SCEN])
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.3, len(SCEN) - 0.7)
+    ax.set_ylim(0.3, 0.9)
+    ax.yaxis.grid(True)
+    ax.set_ylabel("Urgent on-time rate $D_U$")
+    h = [Line2D([], [], color=STYLE[m][1], marker=MARK[m], ms=4, lw=1.3, mew=0) for m in METHODS]
+    ax.legend(h, [STYLE[m][0] for m in METHODS], loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3,
+              handlelength=1.6, columnspacing=1.0, handletextpad=0.4, borderaxespad=0)
+    save(fig, "fig9_urgent_scenario")
+    return {"caption": "Urgent on-time rate per scenario on test2 (seeds 200-229, 30 shifts per training seed). "
+                       "Points = mean over training seeds (5 per learned method; priority rule deterministic), "
+                       "error bars = std over seeds; points shifted slightly for legibility.",
+            "source": "sgds/seed_level_test2_r30_{final,compare}.csv"}
+
+
+def fig10_noise():
+    """SGDS under Gaussian noise on its predicted completion times: D_U and CTFI; NG-SAC-M dashed."""
+    levels = [(0.0, "final", "SGDS-final"), (0.05, "noise05", "SGDS-final~noise0.05"),
+              (0.10, "noise10", "SGDS-final~noise0.1")]
+    rows = []
+    for lv, tag, m in levels:
+        ps = per_seed_overall(pd.read_csv(SG / f"seed_level_test2_r30_{tag}.csv"))
+        rows.append((lv, {c: mean_std(ps[ps["method"] == m], c) for c in ("D_U", "CTFI_noinv")},
+                     {c: ps[ps["method"] == "NG-SAC-M"][c].mean() for c in ("D_U", "CTFI_noinv")}))
+    x = [r[0] for r in rows]
+    fig, ax = plt.subplots(figsize=(W, H))
+    spec = (("D_U", "o", "-", "$D_U$"), ("CTFI_noinv", "s", "-", "CTFI"))
+    for c, mk, ls, name in spec:
+        mu = [r[1][c][0] for r in rows]
+        e = [r[1][c][1] or 0 for r in rows]
+        ax.errorbar(x, mu, yerr=e, color=INDIGO, marker=mk, ms=4, lw=1.3, mew=0 if c == "D_U" else 1.0,
+                    elinewidth=0.6, mfc=INDIGO if c == "D_U" else "white", mec=INDIGO, zorder=3)
+        ax.axhline(np.mean([r[2][c] for r in rows]), color=SLATE, lw=1.0,
+                   ls=(0, (4, 2)) if c == "D_U" else (0, (1, 1.5)))
+    ax.set_xticks([0, 0.05, 0.10])
+    ax.set_xticklabels(["0", "0.05", "0.10"])
+    ax.set_xlim(-0.008, 0.108)
+    ax.set_ylim(0.4, 1.0)
+    ax.yaxis.grid(True)
+    ax.set_xlabel("Noise std on predicted completion time (s)")
+    ax.set_ylabel("Value (test2)")
+    h = [Line2D([], [], color=INDIGO, marker="o", ms=4, lw=1.3, mew=0),
+         Line2D([], [], color=INDIGO, marker="s", ms=4, lw=1.3, mfc="white", mec=INDIGO, mew=1.0),
+         Line2D([], [], color=SLATE, lw=1.0, ls=(0, (4, 2))), Line2D([], [], color=SLATE, lw=1.0, ls=(0, (1, 1.5)))]
+    lab = [f"{STYLE['SGDS-final'][0]}, $D_U$", f"{STYLE['SGDS-final'][0]}, CTFI", f"{STYLE['NG-SAC-M'][0]}, $D_U$",
+           f"{STYLE['NG-SAC-M'][0]}, CTFI"]
+    ax.legend(h, lab, loc="lower left", bbox_to_anchor=(0, 1.01), ncol=2, handlelength=1.8, columnspacing=1.0,
+              handletextpad=0.4, borderaxespad=0)
+    save(fig, "fig10_noise")
+    return {"caption": "SGDS under Gaussian noise (std 0, 0.05, 0.10 s) added to its predicted completion times, "
+                       "test2, mean over the four scenarios; error bars = std over the 5 NG-SAC-M base seeds. "
+                       "NG-SAC-M does not use the predictions (dashed: D_U, dotted: CTFI).",
+            "source": "sgds/seed_level_test2_r30_{final,noise05,noise10}.csv"}
+
+
+def fig11_bounds():
+    """Urgent on-time per scenario: NG-SAC-M, SGDS and diagnostic bounds (earliest finish, MILP)."""
+    b = pd.read_csv(SEV / "bounds" / "bounds_summary.csv").set_index(["part", "scenario"])
+    sl = seed_table()
+    series = []                                                       # (label, face, hatch, means, stds)
+    for m in ("NG-SAC-M", "SGDS-final"):
+        r = [mean_std(sl[(sl["method"] == m) & (sl["scenario"] == s)], "D_U") for s in SCEN]
+        series.append((STYLE[m][0], STYLE[m][1], "", [a[0] for a in r], [a[1] for a in r]))
+    for key, lab, h in (("efenv", "Earliest-finish rule", "...."), ("milp_e110", "MILP, energy ≤ 1.10×", "////"),
+                        ("milp", "MILP, unconstrained", "xxxx")):
+        series.append((lab, "white", h, [b.loc[(key, s), "D_U"] for s in SCEN], [None] * len(SCEN)))
+    fig, ax = plt.subplots(figsize=(W, H))
+    n, w = len(series), 0.84 / len(series)
+    plt.rcParams["hatch.linewidth"] = 0.5
+    for i, (lab, face, h, mu, sd) in enumerate(series):
+        xs = np.arange(len(SCEN)) + (i - (n - 1) / 2) * w
+        ax.bar(xs, mu, w * 0.9, color=face, hatch=h, edgecolor=INK2 if h else face, lw=0.5 if h else 0)
+        e = np.array([np.nan if v is None else v for v in sd], float)
+        ok = np.isfinite(e) & (e > 0)
+        if ok.any():
+            ax.errorbar(xs[ok], np.array(mu)[ok], yerr=e[ok], fmt="none", ecolor=INK, elinewidth=0.6)
+    ax.set_xticks(range(len(SCEN)))
+    ax.set_xticklabels([SC_LABEL[s].replace(" ", "\n") for s in SCEN])
+    ax.tick_params(axis="x", length=0)
+    ax.set_ylim(0, 1)
+    ax.yaxis.grid(True)
+    ax.set_ylabel("Urgent on-time rate $D_U$")
+    hs = [Patch(facecolor=f, hatch=h, edgecolor=INK2 if h else f, lw=0.5 if h else 0) for _, f, h, _, _ in series]
+    ax.legend(hs, [x[0] for x in series], loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3, handlelength=1.1,
+              handleheight=0.8, columnspacing=1.0, handletextpad=0.4, borderaxespad=0)
+    save(fig, "fig11_bounds")
+    return {"caption": "Urgent on-time rate per scenario on test2: NG-SAC-M and SGDS (mean over 5 training seeds, "
+                       "error bars = std) and diagnostic bounds: earliest-finish rule in the environment (30 "
+                       "shifts), MILP optimum on 10 fixed test2 shifts of NG-SAC-M seed 0 with total energy <= 1.10 "
+                       "x that run, and without the energy cap.",
+            "source": "bounds/bounds_summary.csv, sgds/seed_level_test2_r30_{final,compare}.csv"}
+
+
+def fig12_training(window=20):
+    """Training curves: Urgent on-time per episode (rolling mean), mean over seeds with a +-1 std band."""
+    fams = [("NG-SAC-M", "ngsac_m"), ("static_penalty_b0.2", "static_penalty_b0.2"), ("ours_act_b0.2", "ours_act_b0.2")]
+    fig, ax = plt.subplots(figsize=(W, H))
+    used, nseed = [], {}
+    for m, pre in fams:
+        fs = sorted((SEV / "runs").glob(f"{pre}_seed[0-9]/train_log.csv"))
+        if not fs:
+            continue
+        cur = pd.concat([pd.read_csv(f).set_index("episode")["D_U"].rolling(window, min_periods=window).mean()
+                         for f in fs], axis=1)
+        mu, sd = cur.mean(axis=1), cur.std(axis=1, ddof=1)
+        ax.fill_between(mu.index, mu - sd, mu + sd, color=STYLE[m][1], alpha=0.18, lw=0)
+        ax.plot(mu.index, mu.to_numpy(), color=STYLE[m][1], lw=1.3)
+        used.append(m)
+        nseed[m] = len(fs)
+    ax.set_xlim(0, 300)
+    ax.set_ylim(0.3, 0.65)
+    ax.yaxis.grid(True)
+    ax.set_xlabel("Training episode")
+    ax.set_ylabel(f"Urgent on-time rate (rolling mean {window})")
+    h = [Line2D([], [], color=STYLE[m][1], lw=1.3) for m in used]
+    ax.legend(h, [STYLE[m][0] for m in used], loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3,
+              handlelength=1.6, columnspacing=1.0, handletextpad=0.4, borderaxespad=0)
+    save(fig, "fig12_training")
+    return {"caption": f"Training curves: Urgent on-time rate per training episode, rolling mean over {window} "
+                       "episodes (the four scenarios cycle, D3); line = mean over training seeds ("
+                       + ", ".join(f"{STYLE[m][0]} {nseed[m]}" for m in used) + "), band = +-1 std over seeds.",
+            "source": "runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv"}
+
+
+WATERFALL_TOL = 0.02
+
+
+def _waterfall(kind, name):
+    """SHAP waterfall of one Urgent message from shap/waterfall_seed0.npz (experiments.shap_plots; rule and
+    sample count inside). f(x) is labelled with the model logit; the gap to base + sum phi must be < 0.02."""
+    import shap
+    z = np.load(SEV / "shap" / "waterfall_seed0.npz", allow_pickle=False)
+    phi, x, base, fx = z[f"{kind}_phi"], z[f"{kind}_x"], float(z[f"{kind}_base"]), float(z[f"{kind}_fx"])
+    gap = abs(base + phi.sum() - fx)
+    if gap >= WATERFALL_TOL:
+        raise SystemExit(f"{name}: |base + sum phi - logit| = {gap:.3f} >= {WATERFALL_TOL}; rerun "
+                         "`python -m experiments.shap_plots --config configs/sev.yaml --plots`")
+    feats = [str(f) for f in z["features"]]
+    e = shap.Explanation(values=phi, base_values=base, data=np.round(x, 2), feature_names=[FEAT_LABEL[f] for f in feats])
+    shap.plots.waterfall(e, max_display=8, show=False)
+    fig = plt.gcf()
+    fig.set_size_inches(W, 2.6)
+    for t in fig.findobj(lambda o: hasattr(o, "set_fontsize") and hasattr(o, "get_text")):
+        t.set_fontsize(7)
+    top = fig.axes[-1]
+    lbl = [t.get_text() for t in top.get_xticklabels()]
+    if len(lbl) == 2 and "f(x)" in lbl[0]:
+        top.set_xticklabels([lbl[0], f"$ = {fx:.3f}$"], ha="left")
+    fig.axes[0].set_xlabel("Logit of the chosen action", labelpad=12, fontsize=7.5)
+    save(fig, name)
+    step, a, lat, ns = int(z[f"{kind}_step"]), int(z[f"{kind}_action"]), float(z[f"{kind}_latency"]), int(z[f"{kind}_nsamples"])
+    state = "late" if kind == "late" else "on-time"
+    return {"caption": f"SHAP waterfall of one {state} Urgent message (step {step}, sent to server {a}, latency "
+                       f"{lat:.3f} s). Selection rule: {str(z['rule'])}. E[f(X)] = mean logit over the 256 background "
+                       f"states ({base:.3f}); f(x) = the model logit ({fx:.3f}). Expected gradients with {ns:,} "
+                       f"samples (raised until |base + sum of SHAP - logit| < {WATERFALL_TOL}; final gap {gap:.3f}); "
+                       "the smallest features are grouped.",
+            "source": "shap/waterfall_seed0.npz (experiments.shap_plots), logs/ngsac_m_seed0_Normal_val.parquet"}
+
+
+def fig13_waterfall_late():
+    return _waterfall("late", "fig13_waterfall_late")
+
+
+def fig14_waterfall_ontime():
+    return _waterfall("on_time", "fig14_waterfall_ontime")
+
+
 FIGS = {f.__name__: f for f in (fig1_shap_beeswarm, fig2_shap_gap, fig3_class_delivery, fig4_ctfi,
-                                fig5_tradeoff, fig6_sgds_ablation, fig7_shift_trace, fig8_outage)}
+                                fig5_tradeoff, fig6_sgds_ablation, fig7_shift_trace, fig8_outage,
+                                fig9_urgent_scenario, fig10_noise, fig11_bounds, fig12_training,
+                                fig13_waterfall_late, fig14_waterfall_ontime)}
 
 
 def write_index(info):
     lines = ["# Final paper figures (set 2)", "",
              "Made by `python -m experiments.paper_figures_v2` from saved result files (paths relative to "
              "`results/sev/`). Fig 7 also needs `python -m experiments.figtrace_run` (message-level re-run of "
-             "NG-SAC-M seed 0 with and without SGDS on test2; checked against the saved test2 results).", "",
+             "NG-SAC-M seed 0 with and without SGDS on test2; checked against the saved test2 results). Method labels: "
+             "NG-SAC-M [9], Priority rule, Static penalty, SHAP reward (run name ours_act), SGDS (ours).", "",
              "| File | Data source | Caption |", "| --- | --- | --- |"]
     for name, d in info.items():
         if d:
@@ -414,7 +638,9 @@ def main(argv=None):
     idx = OUT / "figures_index.json"
     info = json.loads(idx.read_text()) if idx.exists() else {}
     for name in args.fig:
-        info[name] = FIGS[name]()
+        d = FIGS[name]()
+        if d is not None or name not in info:               # skipped figure: keep its earlier entry (ours)
+            info[name] = d
     info = {k: info[k] for k in FIGS if k in info}
     idx.write_text(json.dumps(info, indent=2))
     write_index(info)

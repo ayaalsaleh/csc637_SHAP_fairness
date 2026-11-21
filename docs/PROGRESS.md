@@ -35,6 +35,42 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-21: Step 5 (add-on): one paper-figure style (figures/final), figs 9-14, SHAP additivity fix
+- Decision (Aya): experiments/paper_figures_v2.py (figures/final) is the ONE style for all paper figures; labels
+  NG-SAC-M [9], Priority rule, Static penalty, SHAP reward (run name ours_act), SGDS (ours). No training; env/,
+  fairness/, agents/, configs unchanged. Nothing committed.
+- Changed: experiments/paper_figures_v2.py (labels; new fig9_urgent_scenario, fig10_noise, fig11_bounds,
+  fig12_training, fig13_waterfall_late, fig14_waterfall_ontime; fig1 caption + additivity sentence; main keeps the
+  index entry of a skipped figure (fig7)); experiments/shap_plots.py (readable feature names (FEAT_LABEL),
+  additivity(), waterfall samples raised until |base + sum phi - logit| < 0.02, f(x) labelled with the logit);
+  tests/test_paper_figures_v2.py (+3 tests, figs 9-14 in the drawing test); results/sev/figures/final/ (figs 1-6,
+  8 redrawn: labels only, same data; figs 9-14 new; data/shap_additivity.json; figures_index.md/.json);
+  results/sev/shap/waterfall_seed0.npz (recomputed with more samples). Step B files (phi_seed*.parquet,
+  shap_selection.json) and shap_values_seed*.npz unchanged.
+- Also in the working tree (earlier today, simple set, interrupted before its pytest; superseded as paper style but
+  kept): experiments/figures_simple.py (S4 without broken axis, S10 |Delta| heatmap, S11 horizontal ablation, S12
+  trace (skipped, no trace file), renamed labels), tests/test_figures_simple.py (+4 tests),
+  results/sev/figures/simple/ (redrawn, shap_additivity.json). The simple set itself (S1-S9, H1-H5,
+  shap_values_seed<s>.npz recomputed from Step B: max |Delta diff| 1.07e-6 vs shap_selection.json) was made
+  earlier on Nov 21 (commit b36a177).
+- Commands: `python -m experiments.shap_plots --config configs/sev.yaml --check --plots` (~10 min, mostly the
+  1,000,000-sample waterfall); `python -m experiments.figures_simple --all`; `python -m experiments.paper_figures_v2`;
+  `python -m pytest -q` -> 176 passed, 1 skipped (289 s).
+- Results: additivity of the saved Step B SHAP values (200 samples): |base + sum phi - logit| mean 0.969, 95th
+  percentile 3.104 over 18,000 messages (seed 0 1.089 / 3.443; seed 1 0.816 / 2.559; seed 2 1.002 / 3.327;
+  results/sev/figures/final/data/shap_additivity.json). Waterfalls: late message (step 18) 20,000 samples, gap
+  0.0121, logit 0.389; on-time message (step 106) 1,000,000 samples, gap 0.0132, logit 0.303 (gaps at 200 samples:
+  0.601 and 1.593).
+- fig7 relabelled (later Nov 21): trace re-created with `python -m experiments.figtrace_run` (frozen NG-SAC-M seed 0
+  with and without SGDS-final, test2, 264 s; check: 240 shifts, max |diff D_k| vs per_run_test2_r30_final.csv = 0.0)
+  and `python -m experiments.paper_figures_v2 --fig fig7_shift_trace`; line labels now "SGDS (ours)" / "NG-SAC-M [9]".
+- Problems / questions for Aya: (1) S12 (simple set) is still skipped from its last run; `python -m
+  experiments.figures_simple --fig S12_shift_trace` now works since the trace file exists (gitignored, local only).
+  (2) The per-message Step B SHAP values are noisy (mean gap 0.97 logit); the Step B selection uses means over
+  1,000 messages per group, so the noise mostly averages out, but single-message plots (beeswarm) are approximate.
+  (3) results/sev/figures/final.zip and simple.zip are untracked files not made in this session.
+- Next: pick figures 1-14 from figures/final for the paper and poster.
+
 ### 2026-11-18: Step 5 (final): submission README and references (documentation only)
 - No training, no evaluation runs. env/, fairness/, agents/, configs, results, decisions and seeds unchanged. Nothing committed.
 - Changed: README.md (rewritten as the final submission README: title, authors, course, summary, status "Complete. Final
