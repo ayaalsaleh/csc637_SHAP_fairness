@@ -1,0 +1,98 @@
+{
+ "done": {
+  "S1_class_ontime": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "On-time rate per urgency class on test2 (seeds 200-229), mean over the 4 scenarios; bars = mean over training seeds (5; priority rule 1), error bars = std over seeds where visible."
+  ],
+  "S2_urgent_by_scenario": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Urgent on-time rate per scenario on test2; mean over training seeds, error bars = std over seeds where visible (points shifted slightly left/right for legibility)."
+  ],
+  "S3_ctfi_by_scenario": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv",
+    "theta_noinv.json (targets, via sgds_stats)"
+   ],
+   "Class-target fairness index CTFI per scenario on test2 under the no-inversion targets (D17, frozen from validation logs); mean over training seeds, error bars = std where visible."
+  ],
+  "S4_energy_ratio": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Energy per shift relative to NG-SAC-M (same scenario) on test2; dashed = +10 % limit of the success criteria; the y axis is broken, the upper part shows the priority rule (offloads more); mean over training seeds, error bars = std where visible."
+  ],
+  "S5_sgds_ablation": [
+   [
+    "sgds/seed_level_test2_r30_final.csv"
+   ],
+   "SGDS ablation on test2 (mean over the 4 scenarios, 5 NG-SAC-M base seeds): CTFI (no-inversion targets) and Urgent on-time rate of the final shield and its variants (random = shuffled SHAP prices, speed, minimal, rescue, uniform); dashed = NG-SAC-M; error bars = std where visible."
+  ],
+  "S6_sgds_noise": [
+   [
+    "sgds/seed_level_test2_r30_{final,noise05,noise10}.csv"
+   ],
+   "SGDS under Gaussian noise (std 0, 0.05, 0.10 s) on its predicted completion times, test2, mean over scenarios and the 5 NG-SAC-M base seeds; NG-SAC-M does not use the predictions (dashed / dotted)."
+  ],
+  "S7_bounds": [
+   [
+    "bounds/bounds_summary.csv",
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Urgent on-time rate per scenario on test2: NG-SAC-M and SGDS (mean over 5 seeds) and diagnostic bounds: earliest-finish rule in the environment (30 shifts), MILP optimum on 10 fixed shifts of NG-SAC-M seed 0 with total energy <= 1.10 x that run, and unconstrained."
+  ],
+  "S8_outage": [
+   [
+    "outage/seed_level.csv"
+   ],
+   "ServerOutage stress test (D21, unseen, test2, no retraining or retuning): Urgent on-time rate and CTFI (no-inversion targets) with server 1 down for steps 167-333, Normal and MassCasualty class mixes; mean over training seeds, error bars = std where visible."
+  ],
+  "S9_training": [
+   [
+    "runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv"
+   ],
+   "Training curves: per-episode Urgent on-time rate, rolling mean over 20 episodes (scenarios cycle, D3); line = mean over training seeds, band = +-1 std over seeds."
+  ],
+  "H1_shap_summary_urgent": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "SHAP summary of NG-SAC-M (seeds 0-2 pooled) for Urgent messages, validation logs: 3000 late and 3000 on-time messages (balanced sample of Step B); colour = feature value; SHAP of the logit of the action taken (GradientExplainer, 256 class-stratified background states); msg_class is constant within a class, so its colour carries no information."
+  ],
+  "H2_shap_summary_classes": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "SHAP summary of NG-SAC-M (seeds 0-2 pooled, validation) per class (Informative, Alert, Urgent), features in the same order in each panel (mean |SHAP| over all classes); colour = feature value; balanced late / on-time sample of Step B; msg_class is constant within a class (colour not informative)."
+  ],
+  "H3_shap_late_vs_ontime_urgent": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "Mean absolute SHAP value per feature for late (3000) and on-time (3000) Urgent messages, NG-SAC-M seeds 0-2 pooled, validation logs."
+  ],
+  "H4_shap_waterfall_late": [
+   [
+    "shap/waterfall_seed0.npz",
+    "logs/ngsac_m_seed0_Normal_val.parquet"
+   ],
+   "SHAP waterfall of one late Urgent message (step 18, action server 3, latency 0.742 s). Rule: validation logs of NG-SAC-M seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). Base = mean logit over the 256 background states (0.134); model logit 0.389 (expected gradients are approximately additive); 6 smallest features grouped."
+  ],
+  "H5_shap_waterfall_ontime": [
+   [
+    "shap/waterfall_seed0.npz",
+    "logs/ngsac_m_seed0_Normal_val.parquet"
+   ],
+   "SHAP waterfall of one on-time Urgent message (step 106, action server 3, latency 0.397 s). Rule: validation logs of NG-SAC-M seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). Base = mean logit over the 256 background states (0.134); model logit 0.303 (expected gradients are approximately additive); 6 smallest features grouped."
+  ]
+ },
+ "skipped": {
+  "H6_shap_summary_outage": "H6 skipped: results/sev/outage/ holds only per-run and per-seed CSVs (experiments.outage saves no message-level states), so the MassCasualty+Outage states of NG-SAC-M seed 0 are not available; nothing was re-run."
+ },
+ "notes": {
+  "SHAP recompute check (`experiments.shap_plots --check`)": "SHAP recompute check (`experiments.shap_plots --check`): largest |Delta(recomputed) - Delta(shap_selection.json)| = 1.07e-06 (seed 0, Informative, net_weak_share; largest |Delta| = 0.567); largest |phi - phi_seed<s>.parquet| = 0.00088; same messages: True."
+ }
+}
