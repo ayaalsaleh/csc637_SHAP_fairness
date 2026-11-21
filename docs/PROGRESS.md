@@ -35,32 +35,6 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
-### 2026-11-21: Step 5 (add-on): simple IEEE-style figures (S1-S9) and standard SHAP plots (H1-H5)
-- No training, no evaluation runs. env/, fairness/, agents/, configs, decisions, seeds, existing results and
-  experiments/figures.py (+ results/sev/figures/paper/) unchanged. Nothing committed.
-- Changed: experiments/figures_simple.py (new: S1-S9 from saved files, classic IEEE style: serif 8 pt, full box,
-  dotted grid, boxed legend inside the plot, NG-SAC-M blue o / Priority rule red s / Static penalty black ^ /
-  ours_act magenta x / SGDS green d; error bars = std over seeds only where >= 1 % of the axis range; writes
-  index.md + index.json); experiments/shap_plots.py (new: --recompute = Step B SHAP per seed with shap_select's own
-  functions and RNG, --check, --plots H1-H5); tests/test_figures_simple.py (new, 10 tests);
-  results/sev/figures/simple/ (new: 14 figures x PDF + 300 dpi PNG, index.md, index.json);
-  results/sev/shap/shap_values_seed{0,1,2}.npz (new: per-message phi, features, class, on-time flag, action,
-  scenario, run, step, background), results/sev/shap/waterfall_seed0.npz (new: H4/H5 messages).
-- Commands: `python -m experiments.shap_plots --config configs/sev.yaml --recompute --seeds <s> --threads 4`
-  (s = 0, 1, 2 in parallel; 238 s each, ~4 min wall); `python -m experiments.shap_plots --config configs/sev.yaml
-  --check --plots`; `python -m experiments.figures_simple --all`; `python -m pytest -q` -> 167 passed, 1 skipped (350 s).
-- Results: SHAP recompute check: largest |Delta(recomputed) - Delta(shap_selection.json)| = 1.07e-6 (seed 0,
-  Informative, net_weak_share; largest |Delta| 0.567); same 6,000 messages per seed as phi_seed<s>.parquet;
-  largest per-message |phi difference| 8.8e-4 (CPU thread count / float order; Step B selection unaffected).
-  Waterfall rule (H4/H5): NG-SAC-M seed 0, validation eval seed 100 (run 0), scenario Normal, first late and first
-  on-time Urgent message by step -> step 18 (late, server 3, 0.742 s) and step 106 (on time, server 3, 0.397 s).
-  The figures only redraw saved numbers (no new metrics).
-- Problems / questions for Aya: (1) H6 skipped: results/sev/outage/ has only per-run CSVs (experiments.outage saves
-  no message-level states), nothing re-run. (2) S4: the priority rule's energy ratio (1.09-2.54) is on the upper part
-  of a broken y axis. (3) shap's waterfall plots keep the shap library's own layout (no full box).
-  (4) README status line unchanged (this add-on is not a new step).
-- Next: pick the figures for the paper (paper/ or simple/ set) and write the captions from results/sev/figures/simple/index.md.
-
 ### 2026-11-18: Step 5 (final): submission README and references (documentation only)
 - No training, no evaluation runs. env/, fairness/, agents/, configs, results, decisions and seeds unchanged. Nothing committed.
 - Changed: README.md (rewritten as the final submission README: title, authors, course, summary, status "Complete. Final
