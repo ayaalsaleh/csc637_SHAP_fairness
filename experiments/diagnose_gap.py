@@ -29,8 +29,8 @@ the SAME split as the policies, and the actions are cached in
 Run (main setting):
   python -m experiments.diagnose_gap --config configs/sev.yaml --milp-shifts 10        (~40 min, 60 s/shift)
   python -m experiments.diagnose_gap --config configs/sev.yaml --milp-shifts 0         (policies only, seconds)
-Outputs: <results>/diagnose_gap/diagnose_gap.csv, <results>/figures/diagnose_gap_actions.png,
-         <results>/figures/diagnose_gap_energy.png.
+Outputs: <results>/diagnose_gap/diagnose_gap.csv, <results>/figures/diagnostics/diagnose_gap_actions.png,
+         <results>/figures/diagnostics/diagnose_gap_energy.png.
 """
 import argparse
 import json
@@ -283,7 +283,7 @@ def main(argv=None, cfg=None, res_dir=None):
     args = ap.parse_args(argv)
     cfg = cfg or load_config(args.config)
     res_dir = Path(res_dir) if res_dir else results_dir(cfg)
-    logdir, out, fig_dir = res_dir / "logs", res_dir / "diagnose_gap", res_dir / "figures"
+    logdir, out, fig_dir = res_dir / "logs", res_dir / "diagnose_gap", res_dir / "figures" / "diagnostics"
     out.mkdir(parents=True, exist_ok=True)
     fig_dir.mkdir(parents=True, exist_ok=True)
     splits = SPLIT_ORDER if args.split == "auto" else (args.split,)

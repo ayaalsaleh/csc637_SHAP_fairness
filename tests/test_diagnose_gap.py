@@ -53,8 +53,8 @@ def test_main_tables_and_milp_cache(val_logs):
     assert (milp_all["n_msgs"] == 30).all()                         # 1 shift per scenario
     cache = res / "diagnose_gap" / "milp_e110_actions_validation.parquet"
     assert len(pd.read_parquet(cache)) == 4 * 30
-    assert (res / "figures" / "diagnose_gap_actions.png").exists()
-    assert (res / "figures" / "diagnose_gap_energy.png").exists()
+    assert (res / "figures" / "diagnostics" / "diagnose_gap_actions.png").exists()
+    assert (res / "figures" / "diagnostics" / "diagnose_gap_energy.png").exists()
     # MILP solution (shift 0): within 1.10 x the reference energy, Urgent on time >= the reference
     logs = val_logs[1]
     for sc in SCENARIOS:

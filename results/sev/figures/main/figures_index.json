@@ -1,0 +1,58 @@
+{
+  "fig1_shap_beeswarm": {
+    "caption": "SHAP summary (beeswarm) of NG-SAC-M's actor for 2,000 Urgent messages (1,000 late, 1,000 on time; validation seeds 100-109, training seed 0). GradientExplainer, output = logit of the chosen action, 256 class-stratified background states. Each dot is one message; color = feature value. Message class omitted (constant within the class). With 200 expected-gradient samples per message the SHAP values are only approximately additive: |base + sum of SHAP - logit| has mean 0.97 and 95th percentile 3.10 over the 18,000 explained messages (seeds 0-2).",
+    "source": "shap/phi_seed0.parquet; additivity: shap/shap_values_seed{0,1,2}.npz"
+  },
+  "fig2_shap_gap": {
+    "caption": "Where late and on-time messages differ in NG-SAC-M's SHAP explanation: mean over training seeds 0-2 of |Delta_kf| = |mean SHAP(late) - mean SHAP(on time)| for 1,000 late and 1,000 on-time messages per class (validation). Bold = the three features selected per class (F*_k, top 3 in at least 2 of 3 seeds). The server-load rows give the SGDS server weights.",
+    "source": "shap_selection.json"
+  },
+  "fig3_class_delivery": {
+    "caption": "On-time delivery rate per urgency class on test2 (mean over the four scenarios; seeds 200-229, 30 shifts per training seed). Bars = mean over training seeds (5 per learned method; priority rule deterministic), error bars = std over seeds. Dashed = class target (no-inversion targets, D17; mean over scenarios = 0.824, range 0.806-0.838).",
+    "source": "sgds/seed_level_test2_r30_{final,compare}.csv, theta_noinv.json"
+  },
+  "fig4_ctfi": {
+    "caption": "Class-target fairness index CTFI = Jain(q_I, q_A, q_U) x min_k q_k per scenario on test2 (no-inversion targets, D17). Bars = mean over training seeds, error bars = std over seeds.",
+    "source": "sgds/seed_level_test2_r30_{final,compare}.csv"
+  },
+  "fig5_tradeoff": {
+    "caption": "Urgent on-time rate vs energy per message relative to NG-SAC-M on test2 (means over training seeds and scenarios). Dashed = +10 % limit of the success criteria. Star = best energy-capped (<= 1.10 x NG-SAC-M seed 0) MILP solution found on 10 fixed test2 shifts (diagnostic, 60 s limit per solve). Latency ratios: SGDS (ours) 0.992, static penalty 0.966, SHAP reward 0.962, priority rule 1.214.",
+    "source": "sgds/seed_level_test2_r30_{final,compare}.csv, bounds/bounds_summary.csv (milp_e110)"
+  },
+  "fig6_sgds_ablation": {
+    "caption": "SGDS ablation on test2 over the same frozen NG-SAC-M policies (seeds 0-4) and the same shifts (mean over the four scenarios). Bars = mean CTFI, error bars = std over the 5 base seeds; E = energy per message relative to NG-SAC-M.",
+    "source": "sgds/seed_level_test2_r30_final.csv"
+  },
+  "fig7_shift_trace": {
+    "caption": "Urgent on-time rate per 30-min interval of the 8-h Mass-casualty shift, mean over 30 test2 shifts, NG-SAC-M training seed 0 alone and with SGDS. Message logs re-created with experiments.figtrace_run; their per-shift D_k equal the saved test2 results (max |diff| = 0 over 240 shifts).",
+    "source": "figures/main/data/trace_seed0_test2.parquet (experiments.figtrace_run)"
+  },
+  "fig8_outage": {
+    "caption": "Pre-registered ServerOutage stress test (D21) on test2 without retraining or retuning: Urgent on-time rate with all servers up and with server 1 down for the middle third of the shift (steps 167-333). Bars = mean over training seeds, error bars = std over seeds.",
+    "source": "outage/seed_level.csv"
+  },
+  "fig9_urgent_scenario": {
+    "caption": "Urgent on-time rate per scenario on test2 (seeds 200-229, 30 shifts per training seed). Points = mean over training seeds (5 per learned method; priority rule deterministic), error bars = std over seeds; points shifted slightly for legibility.",
+    "source": "sgds/seed_level_test2_r30_{final,compare}.csv"
+  },
+  "fig10_noise": {
+    "caption": "SGDS under Gaussian noise (std 0, 0.05, 0.10 s) added to its predicted completion times, test2, mean over the four scenarios; error bars = std over the 5 NG-SAC-M base seeds. NG-SAC-M does not use the predictions (dashed: D_U, dotted: CTFI).",
+    "source": "sgds/seed_level_test2_r30_{final,noise05,noise10}.csv"
+  },
+  "fig11_bounds": {
+    "caption": "Urgent on-time rate per scenario on test2: NG-SAC-M and SGDS (mean over 5 training seeds, error bars = std) and diagnostic bounds: earliest-finish rule in the environment (30 shifts), MILP optimum on 10 fixed test2 shifts of NG-SAC-M seed 0 with total energy <= 1.10 x that run, and without the energy cap.",
+    "source": "bounds/bounds_summary.csv, sgds/seed_level_test2_r30_{final,compare}.csv"
+  },
+  "fig12_training": {
+    "caption": "Training curves: Urgent on-time rate per training episode, rolling mean over 20 episodes (the four scenarios cycle, D3); line = mean over training seeds (NG-SAC-M [9] 5, Static penalty 5, SHAP reward 5), band = +-1 std over seeds.",
+    "source": "runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv"
+  },
+  "fig13_waterfall_late": {
+    "caption": "SHAP waterfall of one late Urgent message (step 18, sent to server 3, latency 0.742 s). Selection rule: validation logs of NG-SAC-M [9] seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). E[f(X)] = mean logit over the 256 background states (0.134); f(x) = the model logit (0.389). Expected gradients with 20,000 samples (raised until |base + sum of SHAP - logit| < 0.02; final gap 0.012); the smallest features are grouped.",
+    "source": "shap/waterfall_seed0.npz (experiments.shap_plots), logs/ngsac_m_seed0_Normal_val.parquet"
+  },
+  "fig14_waterfall_ontime": {
+    "caption": "SHAP waterfall of one on-time Urgent message (step 106, sent to server 3, latency 0.397 s). Selection rule: validation logs of NG-SAC-M [9] seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). E[f(X)] = mean logit over the 256 background states (0.134); f(x) = the model logit (0.303). Expected gradients with 1,000,000 samples (raised until |base + sum of SHAP - logit| < 0.02; final gap 0.013); the smallest features are grouped.",
+    "source": "shap/waterfall_seed0.npz (experiments.shap_plots), logs/ngsac_m_seed0_Normal_val.parquet"
+  }
+}

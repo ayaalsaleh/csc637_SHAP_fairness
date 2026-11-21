@@ -1,0 +1,113 @@
+{
+ "done": {
+  "S1_class_ontime": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "On-time rate per urgency class on test2 (seeds 200-229), mean over the 4 scenarios; bars = mean over training seeds (5; priority rule 1), error bars = std over seeds where visible."
+  ],
+  "S2_urgent_by_scenario": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Urgent on-time rate per scenario on test2; mean over training seeds, error bars = std over seeds where visible (points shifted slightly left/right for legibility)."
+  ],
+  "S3_ctfi_by_scenario": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv",
+    "theta_noinv.json (targets, via sgds_stats)"
+   ],
+   "Class-target fairness index CTFI per scenario on test2 under the no-inversion targets (D17, frozen from validation logs); mean over training seeds, error bars = std where visible."
+  ],
+  "S4_energy_ratio": [
+   [
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Energy per shift relative to NG-SAC-M [9] (same scenario) on test2; dashed = +10 % limit of the success criteria; the priority rule's ratios above the axis are written at the top (it offloads more); mean over training seeds, error bars = std where visible."
+  ],
+  "S5_sgds_ablation": [
+   [
+    "sgds/seed_level_test2_r30_final.csv"
+   ],
+   "SGDS (ours) ablation on test2 (mean over the 4 scenarios, 5 NG-SAC-M [9] base seeds): CTFI (no-inversion targets) and Urgent on-time rate of the final shield and its variants (random = shuffled SHAP prices, speed, minimal, rescue, uniform); dashed = NG-SAC-M [9]; error bars = std where visible."
+  ],
+  "S6_sgds_noise": [
+   [
+    "sgds/seed_level_test2_r30_{final,noise05,noise10}.csv"
+   ],
+   "SGDS (ours) under Gaussian noise (std 0, 0.05, 0.10 s) on its predicted completion times, test2, mean over scenarios and the 5 NG-SAC-M [9] base seeds; NG-SAC-M [9] does not use the predictions (dashed / dotted)."
+  ],
+  "S7_bounds": [
+   [
+    "bounds/bounds_summary.csv",
+    "sgds/seed_level_test2_r30_{final,compare,act,base}.csv"
+   ],
+   "Urgent on-time rate per scenario on test2: NG-SAC-M [9] and SGDS (ours) (mean over 5 seeds) and diagnostic bounds: earliest-finish rule in the environment (30 shifts), MILP optimum on 10 fixed shifts of NG-SAC-M [9] seed 0 with total energy <= 1.10 x that run, and unconstrained."
+  ],
+  "S8_outage": [
+   [
+    "outage/seed_level.csv"
+   ],
+   "ServerOutage stress test (D21, unseen, test2, no retraining or retuning): Urgent on-time rate and CTFI (no-inversion targets) with server 1 down for steps 167-333, Normal and MassCasualty class mixes; mean over training seeds, error bars = std where visible."
+  ],
+  "S9_training": [
+   [
+    "runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv"
+   ],
+   "Training curves: per-episode Urgent on-time rate, rolling mean over 20 episodes (scenarios cycle, D3); line = mean over training seeds, band = +-1 std over seeds."
+  ],
+  "H1_shap_summary_urgent": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "SHAP summary of NG-SAC-M [9] (seeds 0-2 pooled) for Urgent messages, validation logs: 3000 late and 3000 on-time messages (balanced sample of Step B); colour = feature value; SHAP of the logit of the action taken (GradientExplainer, 256 class-stratified background states); Message class is constant within a class, so its colour carries no information. Expected gradients with 200 samples are only approximately additive: |base + sum of SHAP - logit| has mean 0.97 and 95th percentile 3.10 over the 18,000 messages."
+  ],
+  "H2_shap_summary_classes": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "SHAP summary of NG-SAC-M [9] (seeds 0-2 pooled, validation) per class (Informative, Alert, Urgent), features in the same order in each panel (mean |SHAP| over all classes); colour = feature value; balanced late / on-time sample of Step B; Message class is constant within a class (colour not informative). Expected gradients with 200 samples are only approximately additive: |base + sum of SHAP - logit| has mean 0.97 and 95th percentile 3.10 over the 18,000 messages."
+  ],
+  "H3_shap_late_vs_ontime_urgent": [
+   [
+    "shap/shap_values_seed{0,1,2}.npz"
+   ],
+   "Mean absolute SHAP value per feature for late (3000) and on-time (3000) Urgent messages, NG-SAC-M [9] seeds 0-2 pooled, validation logs."
+  ],
+  "H4_shap_waterfall_late": [
+   [
+    "shap/waterfall_seed0.npz",
+    "logs/ngsac_m_seed0_Normal_val.parquet"
+   ],
+   "SHAP waterfall of one late Urgent message (step 18, action server 3, latency 0.742 s). Rule: validation logs of NG-SAC-M [9] seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). Base E[f(X)] = mean logit over the 256 background states (0.134); f(x) = model logit 0.389; SHAP by expected gradients with 20,000 samples, |base + sum of SHAP - logit| = 0.012; 6 smallest features grouped."
+  ],
+  "H5_shap_waterfall_ontime": [
+   [
+    "shap/waterfall_seed0.npz",
+    "logs/ngsac_m_seed0_Normal_val.parquet"
+   ],
+   "SHAP waterfall of one on-time Urgent message (step 106, action server 3, latency 0.397 s). Rule: validation logs of NG-SAC-M [9] seed 0, eval seed 100 (run 0), scenario Normal: the first late and the first on-time Urgent message in time order (smallest step). Base E[f(X)] = mean logit over the 256 background states (0.134); f(x) = model logit 0.303; SHAP by expected gradients with 1,000,000 samples, |base + sum of SHAP - logit| = 0.013; 6 smallest features grouped."
+  ],
+  "S10_shap_gap": [
+   [
+    "shap_selection.json"
+   ],
+   "Where late and on-time messages differ in the SHAP explanation of NG-SAC-M [9]: mean over training seeds 0-2 of |Delta_kf| = |mean SHAP(late) - mean SHAP(on time)|, 1,000 late and 1,000 on-time messages per class (validation). Bold = the three features selected per class (F*_k, top 3 in at least 2 of 3 seeds); Message class is constant within a class and left out."
+  ],
+  "S11_sgds_ablation_h": [
+   [
+    "sgds/seed_level_test2_r30_final.csv"
+   ],
+   "SGDS (ours) ablation on test2 over the same frozen NG-SAC-M [9] policies (seeds 0-4) and the same shifts (mean over the four scenarios): mean CTFI (no-inversion targets) per variant, error bars = std over the 5 base seeds where visible; E = energy relative to NG-SAC-M [9]."
+  ]
+ },
+ "skipped": {
+  "H6_shap_summary_outage": "H6 skipped: results/sev/outage/ holds only per-run and per-seed CSVs (experiments.outage saves no message-level states), so the MassCasualty+Outage states of NG-SAC-M [9] seed 0 are not available; nothing was re-run.",
+  "S12_shift_trace": "missing figures/main/data/trace_seed0_test2.parquet (made by `python -m experiments.figtrace_run`; not re-run here)"
+ },
+ "notes": {
+  "SHAP recompute check (`experiments.shap_plots --check`)": "SHAP recompute check (`experiments.shap_plots --check`): largest |Delta(recomputed) - Delta(shap_selection.json)| = 1.07e-06 (seed 0, Informative, net_weak_share; largest |Delta| = 0.567); largest |phi - phi_seed<s>.parquet| = 0.00088; same messages: True.",
+  "SHAP additivity (saved Step B values, shap_values_seed<s>.npz, 200 samples)": "SHAP additivity (saved Step B values, shap_values_seed<s>.npz, 200 samples): |base + sum phi - logit| mean 0.969, 95th percentile 3.104 over 18000 messages; per seed: seed 0 mean 1.089, p95 3.443; seed 1 mean 0.816, p95 2.559; seed 2 mean 1.002, p95 3.327 (figures/alternative_style/shap_additivity.json).",
+  "SHAP waterfalls (H4/H5)": "SHAP waterfalls (H4/H5): expected-gradient samples raised until |base + sum phi - logit| < 0.02: late: 20,000 samples, gap 0.0121 (tried 200: 0.601, 1000: 0.448, 5000: 0.059, 20000: 0.012); on_time: 1,000,000 samples, gap 0.0132 (tried 200: 1.593, 1000: 0.602, 5000: 0.072, 20000: 0.046, 50000: 0.266, 100000: 0.074, 200000: 0.028, 500000: 0.032, 1000000: 0.013)."
+ }
+}

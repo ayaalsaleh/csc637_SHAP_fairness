@@ -115,4 +115,4 @@ def test_shap_select_ctrl_reuses_phi(tiny_cfg, tmp_path):             # noqa: F8
         assert len(c["features"]) == 3 and set(c["features"]) <= set(CTRL_FEATURES)
         assert c["mean_abs_delta"] == pytest.approx(f["mean_abs_delta"])
         assert c["xbar"] == pytest.approx(f["xbar"])
-    assert (out / "figures" / "shap_delta_bar_ctrl.png").exists()
+    assert (out / "figures" / "diagnostics" / "shap_delta_bar_ctrl.png").exists()

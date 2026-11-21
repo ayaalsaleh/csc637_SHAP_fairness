@@ -38,8 +38,8 @@ matches the static penalty's strength where our term acts. Computed for ours and
 Outputs (setting folder, e.g. results/sev/):
   shap_selection.json        selection, omega, xbar, kappa, theta copy, provenance
   shap/phi_seed<s>.parquet   per explained message: class, late, action, scenario, features, phi
-  figures/shap_delta_bar.png       |Delta_kf| per class (mean over seeds, range over seeds)
-  figures/shap_late_vs_ontime.png  late vs on-time distributions of the selected features
+  figures/diagnostics/shap_delta_bar.png       |Delta_kf| per class (mean over seeds, range over seeds)
+  figures/diagnostics/shap_late_vs_ontime.png  late vs on-time distributions of the selected features
 
 --candidates ctrl (D13, Nov 14; ours): F*_k restricted to the server-load features load_s1-load_s5
 (reward.shap_reward.CTRL_FEATURES, the part of the state the offloading action can change), same
@@ -358,8 +358,8 @@ def main_ctrl(args, cfg, res_dir, logdir, out_dir):
     out_json = out_dir / "shap_selection_ctrl.json"
     out_json.write_text(json.dumps(res, indent=2))
     phi_all = pd.concat(phis, ignore_index=True)
-    plot_delta_bars(classes, out_dir / "figures" / "shap_delta_bar_ctrl.png")
-    plot_distributions(phi_all, classes, xbar, out_dir / "figures" / "shap_late_vs_ontime_ctrl.png")
+    plot_delta_bars(classes, out_dir / "figures" / "diagnostics" / "shap_delta_bar_ctrl.png")
+    plot_distributions(phi_all, classes, xbar, out_dir / "figures" / "diagnostics" / "shap_late_vs_ontime_ctrl.png")
     for k in CLASSES:
         c = classes[k]
         w = ", ".join(f"{f} {c['omega'][f]:.3f}" for f in c["features"])
@@ -370,7 +370,7 @@ def main_ctrl(args, cfg, res_dir, logdir, out_dir):
     print(f"kappa ours_ctrl {d['kappa']:.3f}  (mean static {d['mean_static']:.4f} / mean unscaled "
           f"{d['mean_unscaled']:.5f}; {d['n_late']} of {d['n_late_all']} late messages, "
           f"pairs {d['active_pairs']})")
-    print(f"Saved {out_json}, {out_dir / 'figures'}/shap_*_ctrl.png")
+    print(f"Saved {out_json}, {out_dir / 'figures' / 'diagnostics'}/shap_*_ctrl.png")
     return res
 
 
@@ -402,7 +402,7 @@ def main(argv=None, cfg=None, logdir=None):
     runs_dir = Path(args.runs_dir) if args.runs_dir else res_dir / "runs"
     out_dir = Path(args.out_dir) if args.out_dir else res_dir
     (out_dir / "shap").mkdir(parents=True, exist_ok=True)
-    (out_dir / "figures").mkdir(parents=True, exist_ok=True)
+    (out_dir / "figures" / "diagnostics").mkdir(parents=True, exist_ok=True)
     out_json = out_dir / "shap_selection.json"
     if args.candidates == "ctrl":
         return main_ctrl(args, cfg, res_dir, logdir, out_dir)
@@ -410,10 +410,10 @@ def main(argv=None, cfg=None, logdir=None):
     if args.plots_only:
         res = json.loads(out_json.read_text())
         phi_all = pd.concat([pd.read_parquet(out_dir / "shap" / f"phi_seed{s}.parquet") for s in res["seeds"]])
-        plot_delta_bars(res["classes"], out_dir / "figures" / "shap_delta_bar.png")
+        plot_delta_bars(res["classes"], out_dir / "figures" / "diagnostics" / "shap_delta_bar.png")
         plot_distributions(phi_all, res["classes"], {k: res["classes"][k]["xbar"] for k in CLASSES},
-                           out_dir / "figures" / "shap_late_vs_ontime.png")
-        print(f"Figures redrawn in {out_dir / 'figures'}")
+                           out_dir / "figures" / "diagnostics" / "shap_late_vs_ontime.png")
+        print(f"Figures redrawn in {out_dir / 'figures' / 'diagnostics'}")
         return res
 
     theta_path, tfile = load_theta(args, res_dir)
@@ -485,8 +485,8 @@ def main(argv=None, cfg=None, logdir=None):
     out_json.write_text(json.dumps(res, indent=2))
 
     phi_all = pd.concat(phis, ignore_index=True)
-    plot_delta_bars(classes, out_dir / "figures" / "shap_delta_bar.png")
-    plot_distributions(phi_all, classes, xbar, out_dir / "figures" / "shap_late_vs_ontime.png")
+    plot_delta_bars(classes, out_dir / "figures" / "diagnostics" / "shap_delta_bar.png")
+    plot_distributions(phi_all, classes, xbar, out_dir / "figures" / "diagnostics" / "shap_late_vs_ontime.png")
 
     for k in CLASSES:
         c = classes[k]
@@ -494,7 +494,7 @@ def main(argv=None, cfg=None, logdir=None):
         note = f"  (filled: {c['filled']})" if c["filled"] else ""
         print(f"{k:<12s} F* = {w}{note}  V2: {c['v2_feature']}")
     print("kappa: " + ", ".join(f"{v} {kap[v]['kappa']:.3f}" for v in VARIANTS))
-    print(f"Saved {out_json}, {out_dir / 'shap'}/phi_seed*.parquet, {out_dir / 'figures'}/shap_*.png")
+    print(f"Saved {out_json}, {out_dir / 'shap'}/phi_seed*.parquet, {out_dir / 'figures' / 'diagnostics'}/shap_*.png")
     return res
 
 

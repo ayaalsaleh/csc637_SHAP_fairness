@@ -9,8 +9,8 @@
    The background states are saved too (base values of the waterfall plots).
 2. --check: Delta_kf = mean phi(late) - mean phi(on-time) recomputed from the .npz files vs
    shap_selection.json (delta_per_seed), and phi vs the Step B phi_seed<s>.parquet; prints the largest
-   absolute differences (they are also written into index.md).
-3. --plots: H1-H5 (and H6 if possible) into <results>/figures/simple/ (PDF + 300 dpi PNG), index.md updated.
+   absolute differences (they are also written into the figure folder's index.json).
+3. --plots: H1-H5 (and H6 if possible) into <results>/figures/alternative_style/ (PDF + 300 dpi PNG), index.json updated.
    H1 beeswarm (shap.plots.beeswarm), Urgent messages, 16 features, colour = feature value.
    H2 beeswarm, one panel per class, same feature order in every panel.
    H3 mean |SHAP| per feature, late vs on-time, Urgent (horizontal bars).
@@ -19,7 +19,7 @@
    the first late and the first on-time Urgent message in time order (smallest step). Explained with the
    same explainer and the seed-0 background; values saved to shap/waterfall_seed0.npz.
    H6 (diagnostic only): needs message-level states of NG-SAC-M seed 0 in MassCasualty+Outage under
-   <results>/outage/; experiments.outage saves only per-run CSVs, so H6 is skipped (reason in index.md).
+   <results>/outage/; experiments.outage saves only per-run CSVs, so H6 is skipped (reason in index.json).
 
 Run (main setting):
   python -m experiments.shap_plots --config configs/sev.yaml --recompute --seeds 0     (one seed, ~4-5 min CPU)
@@ -35,11 +35,11 @@ import pandas as pd
 from env import FEATURES, load_config
 from env.config import CLASSES, results_dir
 from experiments import shap_select as sb
-from experiments.paper_figures_v2 import FEAT_LABEL   # readable feature names (same mapping as the final set)
+from experiments.plot_main_figures import FEAT_LABEL   # readable feature names (same mapping as the final set)
 from experiments.runner import log_name
 
 S_COLS = sb.S_COLS
-OUT_SIMPLE = Path("figures") / "simple"
+OUT_FIGS = Path("figures") / "alternative_style"
 WATERFALL_RULE = ("validation logs of NG-SAC-M [9] seed 0, eval seed 100 (run 0), scenario Normal: the first late "
                   "and the first on-time Urgent message in time order (smallest step)")
 
@@ -332,8 +332,8 @@ def h6_possible(res_dir):
 
 
 def make_plots(cfg, res_dir, seeds=(0, 1, 2), out=None, chk=None):
-    from experiments import figures_simple as fs
-    out = Path(out) if out else res_dir / OUT_SIMPLE
+    from experiments import plot_alternative_style as fs
+    out = Path(out) if out else res_dir / OUT_FIGS
     plt = fs.style()
     pool = pd.concat([load_npz(res_dir / "shap" / f"shap_values_seed{s}.npz") for s in seeds], ignore_index=True)
     add = additivity(cfg, res_dir, seeds)
@@ -367,7 +367,7 @@ def make_plots(cfg, res_dir, seeds=(0, 1, 2), out=None, chk=None):
     notes.append("SHAP additivity (saved Step B values, shap_values_seed<s>.npz, 200 samples): |base + sum phi - "
                  f"logit| mean {a['mean']:.3f}, 95th percentile {a['p95']:.3f} over {a['n']} messages; per seed: "
                  + "; ".join(f"seed {k} mean {v['mean']:.3f}, p95 {v['p95']:.3f}" for k, v in add.items()
-                             if k != "pooled") + " (figures/simple/shap_additivity.json).")
+                             if k != "pooled") + " (figures/alternative_style/shap_additivity.json).")
     notes.append("SHAP waterfalls (H4/H5): expected-gradient samples raised until |base + sum phi - logit| < "
                  f"{WATERFALL_TOL}: " + "; ".join(
                      f"{k}: {v['nsamples']:,} samples, gap {v['gap']:.4f} (tried "
@@ -384,7 +384,7 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--plots", action="store_true")
     ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (0 = default)")
-    ap.add_argument("--out", default=None, help="figure folder (default <results>/figures/simple)")
+    ap.add_argument("--out", default=None, help="figure folder (default <results>/figures/alternative_style)")
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     res_dir = results_dir(cfg)

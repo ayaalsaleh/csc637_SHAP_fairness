@@ -346,6 +346,6 @@ def test_shap_select_end_to_end(tiny_cfg, tmp_path):
         assert set(c["xbar"]) == set(FEATURES)
     phi = pd.read_parquet(out / "shap" / "phi_seed0.parquet")
     assert {"phi_" + f for f in FEATURES} <= set(phi.columns) and len(phi) <= 30
-    assert (out / "figures" / "shap_delta_bar.png").exists()
-    assert (out / "figures" / "shap_late_vs_ontime.png").exists()
+    assert (out / "figures" / "diagnostics" / "shap_delta_bar.png").exists()
+    assert (out / "figures" / "diagnostics" / "shap_late_vs_ontime.png").exists()
     assert res["classes"] == saved["classes"]

@@ -22,7 +22,7 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 | 4 | Evaluation, statistics, tables and figures | Analysis script done (Nov 16, experiments/analyze.py); run blocked: v2_b0.5_seed2 missing |
 | 4r | Revision after the Step 4 results: D15 ours_act, D16 ours_act_lag, v1_act, v2_act, test2 split; D17 noinv targets, D18 ours_act_q, diagnostic bounds; D19 ours_act_q_con | Code done, g revised (z-score, all servers, gamma_k) and kappa recomputed (Nov 16); D17 theta_noinv.json made, D18 + bounds code done (Nov 16); D19 code done, energy cost class-weighted (Nov 17); ours_act_q_con screen (beta 0.2/0.5, eta 0.1, seeds 0, 1) pending (Aya); gap diagnostic (diagnose_gap.py) done on validation with a 1-shift MILP preview (Nov 17), full 10-shift MILP pending (Aya) |
 | 4s | SGDS (D20) as main method: refactor into agents/ + experiments/ + configs/sev.yaml sgds:, equivalence test | Done (Nov 18, branch sgds-clean, uncommitted); test2 runs pending (Aya) |
-| 5 | README and code folder for submission | Done (Nov 18): final README, references/README.md, figures and tables, D21 outage test; Nov 21: simple IEEE figures + SHAP plots (figures/simple/) |
+| 5 | README and code folder for submission | Done (Nov 18): final README, references/README.md, figures and tables, D21 outage test; Nov 21: main figures 1-14 + alternative-style figures and SHAP plots; Nov 22: figure folders and scripts renamed (results/sev/figures/README.md) |
 
 ## Entry template
 
@@ -34,6 +34,36 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Problems / questions for Aya: <...>
 - Next: <one-line prompt for the next session>
 ```
+
+### 2026-11-22: Step 5 (housekeeping): figure folders and scripts renamed, one figure index
+- No results, data or figure content changed; no training. Renames with `git mv` (history kept). Nothing committed.
+- Folders (results/sev/figures/): final -> main, paper -> supplementary (incl. tables/), simple -> alternative_style;
+  loose PNGs (diagnose_gap_actions/energy, shap_delta_bar(_ctrl), shap_late_vs_ontime(_ctrl)) -> diagnostics/.
+  final.zip, "final (2).zip", simple.zip were already gone (nothing to delete).
+- Scripts: experiments/paper_figures_v2.py -> plot_main_figures.py, figures.py -> plot_supplementary_figures.py,
+  figures_simple.py -> plot_alternative_style.py, tables.py -> make_tables.py; tests renamed to
+  test_plot_main_figures.py, test_plot_supplementary_figures.py, test_plot_alternative_style.py. Imports, output paths
+  and docstrings updated in experiments/ (also shap_plots, shap_select and diagnose_gap -> figures/diagnostics/,
+  figtrace_run -> figures/main/data/), tests/ (test_d13_ctrl, test_diagnose_gap, test_step3a), README.md, CLAUDE.md,
+  index.json files. Words "simple", "set 2", "v2" (as a version) removed from these scripts and index files
+  (v2_act, the method name, kept).
+- Index: new results/sev/figures/README.md (one section per folder; per figure: file, title, what it shows, data
+  source; command per folder). The four .md indexes (main/figures_index.md, supplementary/figures_index.md,
+  supplementary/tables/tables_index.md, alternative_style/index.md) removed; scripts now write only the JSON indexes
+  (make_tables writes tables_index.json instead of tables_index.md).
+- Commands: one output per script: `python -m experiments.plot_main_figures --fig fig3_class_delivery`;
+  `python -m experiments.plot_supplementary_figures --fig main_classes`; `python -m experiments.plot_alternative_style
+  --fig S1_class_ontime`; `python -m experiments.make_tables`; `python -m experiments.shap_select --config
+  configs/sev.yaml --plots-only` (diagnostics/); `python -m experiments.shap_plots --config configs/sev.yaml --check`
+  (reads shap/, no figures). `python -m pytest -q` -> 176 passed, 1 skipped (350 s).
+- Check: every moved file compared with HEAD at its old path: 66 byte-identical; regenerated PNGs identical; the two
+  regenerated PDFs differ only in /CreationDate; tables .tex and JSON identical apart from line endings; the only index
+  change is the source path figures/final -> figures/main. The alternative_style/ figures already differed from HEAD
+  before this session (uncommitted redraws of Nov 21: S4 single axis, renamed labels, S10, S11).
+- Problems / questions for Aya: (1) results/sev/figures/README.md is written by hand; after adding a figure, add its
+  row there (captions stay in the JSON indexes). (2) S12 can now be drawn (`python -m experiments.plot_alternative_style
+  --fig S12_shift_trace`, trace file exists locally); not run, since this session changes no figure content.
+- Next: pick the paper and poster figures from results/sev/figures/main (README.md lists them).
 
 ### 2026-11-21: Step 5 (add-on): one paper-figure style (figures/final), figs 9-14, SHAP additivity fix
 - Decision (Aya): experiments/paper_figures_v2.py (figures/final) is the ONE style for all paper figures; labels

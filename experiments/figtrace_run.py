@@ -7,7 +7,7 @@ sgds: settings, chosen on validation), test2 seeds 200-229 x 4 scenarios. Consis
 D_k recomputed from these logs are compared with results/sev/sgds/per_run_test2_r30_final.csv (seed 0).
 
   python -m experiments.figtrace_run            # ~4-5 min on a laptop CPU
-Output: results/sev/figures/final/data/trace_seed0_test2.parquet (one row per message) + trace_check.json
+Output: results/sev/figures/main/data/trace_seed0_test2.parquet (one row per message) + trace_check.json
 """
 import argparse
 import json
@@ -49,7 +49,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config(CONFIG)
     sev, sgds_dir = paths(cfg)
-    out = sev / "figures" / "final" / "data"
+    out = sev / "figures" / "main" / "data"
     out.mkdir(parents=True, exist_ok=True)
     inp = load_inputs(cfg)
     st = shield_settings(argparse.Namespace(), cfg)

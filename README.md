@@ -45,10 +45,12 @@ agents/         ngsac_m.py (+ networks, buffer), rules.py (No Offloading, priori
 reward/         static_penalty.py (D4), shap_reward.py (D12), act_reward.py (ours_act, D15-D19)
 fairness/       metrics.py: D_k, q_k, CTFI, inversions, MDR, Jain
 experiments/    every script (calibration, train, evaluate, theta, shap_select, act_select, select_beta,
-                sgds_run / sgds_select / sgds_stats, bounds, outage, figures, tables, ...)
+                sgds_run / sgds_select / sgds_stats, bounds, outage, plot_main_figures,
+                plot_supplementary_figures, plot_alternative_style, shap_plots, make_tables, ...)
 tests/          pytest checks
 results/sev/    MAIN setting: calibration, theta*.json, shap_selection*.json, runs/ (trained models), logs/,
-                sgds/ (final test2 results), bounds/, outage/, figures/paper/ (figures + tables/)
+                sgds/ (final test2 results), bounds/, outage/, figures/ (main/, supplementary/ + tables/,
+                alternative_style/, diagnostics/; index of every figure in figures/README.md)
 results/, results/sev_both/   sensitivity settings (base a = 0; severity scope "both")
 docs/           PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf ([9]), PROGRESS.md (session log), SGDS.md
 references/     README.md: every paper cited in the code and docs
@@ -82,8 +84,8 @@ Run times were measured on a laptop CPU (Windows, 12 cores) and are approximate.
 | 7 | test2 statistics and criteria | `python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_act test2_r30_base test2_r30_noise05 test2_r30_noise10` | no | seconds |
 | 8 | Diagnostic bounds (not used for any choice) | `python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ngsac_m_seed0 --split test2`, then `python -m experiments.bounds --parts quick ref efr efenv`, then `python -m experiments.bounds --parts milp --shifts 10` | yes (NG-SAC-M seed 0) | ~2 min + a few min + ~55 min (MILP solver time recorded in `bounds_shifts.csv`; 60 s limit per solve) |
 | 9 | ServerOutage stress test (D21) | `python -m experiments.outage --group sgds --seeds <s>` for s = 0..4, `--group ngsac`, `--group compare` (independent, can run in parallel), then `python -m experiments.outage --analyze` | yes | ~13 min with 7 processes in parallel |
-| 10 | All figures | `python -m experiments.figures --all` | no | ~30 s (17 figures) |
-| 11 | All tables | `python -m experiments.tables` | no | ~2 s (5 LaTeX tables) |
+| 10 | All figures | Main: `python -m experiments.plot_main_figures` (fig7 needs `python -m experiments.figtrace_run` first, ~4-5 min). Supplementary: `python -m experiments.plot_supplementary_figures --all`. Alternative style: `python -m experiments.plot_alternative_style --all` and `python -m experiments.shap_plots --config configs/sev.yaml --check --plots` | no | ~1 min, ~30 s, ~30 s, ~10 min |
+| 11 | All tables | `python -m experiments.make_tables` | no | ~2 s (5 LaTeX tables) |
 
 Notes:
 - (a) The target files are frozen and the script refuses to overwrite them. To recompute them for a check:
@@ -95,8 +97,9 @@ Notes:
   without touching the frozen versions, give an output folder or file outside `results/sev/`.
 - Steps 4-7 overwrite the files in `results/sev/sgds/` with the same content. The refactored code reproduces the
   former code with 0 action mismatches (`tests/test_sgds.py` replays golden actions).
-- Steps 10 and 11 read only saved result files. They write to `results/sev/figures/paper/` (`figures_index.md`
-  lists the data source of each figure; `tables/tables_index.md` does the same for each table).
+- Steps 10 and 11 read only saved result files. They write to `results/sev/figures/<folder>/`;
+  `results/sev/figures/README.md` lists every figure and table with its title, content, command and data source
+  (full captions in each folder's `*index.json`).
 - Step 8 needs the NG-SAC-M seed 0 test2 logs, which are not stored (Parquet logs are git-ignored except a few
   validation logs), so the evaluate command comes first.
 
@@ -139,7 +142,7 @@ targets (D17, primary).
 `NG-SAC-M`, `priority_rule`, `static_penalty_b0.2`, `ours_act_b0.2`, `SGDS-final`; columns `<metric>_mean`,
 `<metric>_std`, `energy_ratio`, `latency_ratio`). That file is written by `experiments.sgds_stats` from
 `results/sev/sgds/seed_level_test2_r30_*.csv`. The same values appear in
-`results/sev/figures/paper/tables/main_results.tex`, which also gives MDR, inversions and the v1_act / v2_act
+`results/sev/figures/supplementary/tables/main_results.tex`, which also gives MDR, inversions and the v1_act / v2_act
 ablations. The priority-rule row is `priority_rule`, the rule as in the baselines; `PriorityRule(host)` in the same
 file is the base of the SGDS-over-priority ablation.
 

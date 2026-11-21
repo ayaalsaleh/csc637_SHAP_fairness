@@ -57,7 +57,9 @@ agents/rules.py        No Offloading, priority rule (training-free); EarliestFin
 agents/ngsac_m.py      NG-SAC-M (+ networks.py, buffer.py); agents/q_obs.py = D18 shortfall inputs
 agents/sgds.py         D20 SGDS (main method): SGDSPolicy shield wrapper over a frozen base policy, variants; agents/sgds_model.py = completion-time model
 fairness/metrics.py    D_k, q_k, CTFI, inversions, MDR, server-load Jain
-experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), analyze (Step 4; --split test2), bounds (diagnostic), sgds_run (D20; --compare: all seeds), sgds_select, sgds_stats, outage (D21), runner
+experiments/           calibrate_scenarios, calibrate_latency (base), calibrate_severity (sev), compare_scope (2h), run_baselines, train, evaluate, theta, select_beta, shap_select (Step B), act_select (D15), analyze (Step 4; --split test2), bounds (diagnostic), sgds_run (D20; --compare: all seeds), sgds_select, sgds_stats, outage (D21), runner;
+                       figures: plot_main_figures (main/), plot_supplementary_figures (supplementary/), plot_alternative_style
+                       + shap_plots (alternative_style/), make_tables (supplementary/tables/), figtrace_run (fig7 trace)
 shap_shield/           compatibility aliases of the SGDS modules (old commands still work); docs/SGDS.md = full SGDS description
 reward/               static_penalty.py (D4), shap_reward.py (F_SHAP = ours, ablations v1-v3; D12), act_reward.py (D15, D16)
 tests/                 pytest sanity checks
@@ -65,7 +67,7 @@ results/               base setting: scenario_mix.json (shared), latency_calibra
                        logs/ (Parquet, one row per message, not committed), runs/<method>_seed<s>/
 results/sev/           main setting: same layout (latency_calibration.json with severity_a + scope, logs/, runs/, summaries),
                        theta.json (frozen, D11), theta_eval.json, theta_parity.json (D14), theta_noinv.json (D17),
-                       shap_selection.json, shap/, figures/, beta_<method>.json, analysis(_test2)/, bounds/ (diagnostic), sgds/ (D20 outputs), outage/ (D21)
+                       shap_selection.json, shap/, figures/ (main/, supplementary/, alternative_style/, diagnostics/; README.md), beta_<method>.json, analysis(_test2)/, bounds/ (diagnostic), sgds/ (D20 outputs), outage/ (D21)
 results/sev_both/      Step 2g sev setting (scope both), sensitivity check; results/scope_comparison.json = Step 2h rule
 docs/                  PROJECT_PLAN.html (full spec), NG-SAC-M_benchmark.pdf, PROGRESS.md
 ```
