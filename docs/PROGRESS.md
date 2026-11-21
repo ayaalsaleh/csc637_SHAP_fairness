@@ -35,6 +35,28 @@ Newest entry first. Every Claude Code session adds one entry at the end (see CLA
 - Next: <one-line prompt for the next session>
 ```
 
+### 2026-11-21: Step 5: final paper figures, set 2 (8 single-panel figures; no training, no tuning)
+- env/, fairness/, agents/, configs, theta/calibration files, decisions and seeds unchanged. Nothing committed.
+- Changed (new): experiments/paper_figures_v2.py (8 single-column, single-panel figures, plain marks, muted
+  palette indigo/terracotta/teal validated for colour-blind separation; PDF + 600 dpi PNG; figures_index.md/.json);
+  experiments/figtrace_run.py (message-level re-run of NG-SAC-M seed 0 with shield off and SGDS-final on test2,
+  same code path as sgds_run, records per-message override flags; needed for fig7 because sgds_run saves no
+  message logs); tests/test_paper_figures_v2.py (2 tests: figures written from saved files; seed means of D_U,
+  CTFI_noinv and the energy ratio equal sgds/final_summary.csv, scenario all).
+- Figures (results/sev/figures/final/): fig1_shap_beeswarm (Urgent, validation, seed 0), fig2_shap_gap (mean |Delta|
+  per feature x class, F*_k bold), fig3_class_delivery, fig4_ctfi, fig5_tradeoff (Urgent vs energy ratio, MILP
+  bound), fig6_sgds_ablation, fig7_shift_trace (Urgent per 30 min, MassCasualty), fig8_outage (D21).
+- Commands: `python -m experiments.figtrace_run` (240 shifts, 103 s; trace_check.json: per-shift D_k equal
+  sgds/per_run_test2_r30_final.csv, max |diff| 0.0 over 240 shifts); `python -m experiments.paper_figures_v2`;
+  `python -m pytest -q` -> 159 passed, 1 failed, 1 skipped (212 s); the failure was a stale helper name in
+  tests/test_paper_figures_v2.py, fixed; `python -m pytest -q tests/test_paper_figures_v2.py` -> 2 passed.
+- Results (no new metrics; figures restate saved files): SGDS-final overrides 66.1 % of MassCasualty messages
+  over NG-SAC-M seed 0 (trace). Energy ratios use sgds_stats' definition (ratio of overall means).
+- Problems / questions for Aya: (1) trace_seed0_test2.parquet (1.3 MB) is git-ignored (*.parquet); regenerate with
+  figtrace_run. (2) fig3 draws one target line at the mean of the four scenario targets (0.825; range 0.806-0.838).
+  (3) The older experiments/figures.py set (results/sev/figures/paper/) is untouched.
+- Next: pick the final captions from results/sev/figures/final/figures_index.md for the paper.
+
 ### 2026-11-18: Step 5 (final): submission README and references (documentation only)
 - No training, no evaluation runs. env/, fairness/, agents/, configs, results, decisions and seeds unchanged. Nothing committed.
 - Changed: README.md (rewritten as the final submission README: title, authors, course, summary, status "Complete. Final
