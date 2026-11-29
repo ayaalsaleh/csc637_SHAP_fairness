@@ -137,7 +137,7 @@ def test_screen_points_drop_overwritten_logs(tmp_path):
 
 
 def test_ctfi_primary_from_seed_mean_D():
-    """Aya, Nov 16: CTFI = CTFI of the seed's mean D_k; CTFI_run = mean of per-run CTFI (secondary)."""
+    """CTFI = CTFI of the seed's mean D_k; CTFI_run = mean of per-run CTFI (secondary)."""
     th = {sc: {"Informative": 0.5, "Alert": 0.5, "Urgent": 0.5} for sc in SCENARIOS}
     # two runs, Urgent 0.2 and 0.8: mean D_U = 0.5 -> q_U = 1, CTFI = 1; per run: q_U 0.4 and 1
     runs = pd.DataFrame([{"method": "m", "seed": 0, "scenario": "Normal", "run": r,

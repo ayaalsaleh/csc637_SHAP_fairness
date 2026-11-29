@@ -9,13 +9,13 @@ Every figure reads saved result files only (no training, no tuning):
   fig6_sgds_ablation   seed_level_test2_r30_final.csv
   fig7_shift_trace     results/sev/figures/main/data/trace_seed0_test2.parquet (experiments.figtrace_run)
   fig8_outage          results/sev/outage/seed_level.csv (D21)
-  fig9_urgent_scenario seed_level_test2_r30_{final,compare}.csv     (Nov 21, Aya: figs 9-14 added in this style)
+  fig9_urgent_scenario seed_level_test2_r30_{final,compare}.csv     (figs 9-14 added Nov 21)
   fig10_noise          seed_level_test2_r30_{final,noise05,noise10}.csv
   fig11_bounds         bounds/bounds_summary.csv + seed_level_test2_r30_final.csv
   fig12_training       runs/{ngsac_m,static_penalty_b0.2,ours_act_b0.2}_seed<s>/train_log.csv
   fig13/14_waterfall   shap/waterfall_seed0.npz (experiments.shap_plots: same rule, samples raised until
                        |base + sum phi - logit| < 0.02)
-Method labels (Aya, Nov 21): NG-SAC-M [9], Priority rule, Static penalty, SHAP reward (run name ours_act),
+Method labels: NG-SAC-M [9], Priority rule, Static penalty, SHAP reward (run name ours_act),
 SGDS (ours).
 Test split = test2 (seeds 200-229, 30 shifts per training seed and scenario) unless a caption says validation.
 Error bars = std over training seeds (D5 seed means); the priority rule is deterministic (1 seed, no bar).

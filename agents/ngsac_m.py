@@ -116,7 +116,7 @@ class NGSACM:
 
         mig_loss = torch.tensor(0.0)
         if self.use_migration:
-            # [9] Eq. 12 on the pre-migration observation M decided on (J3)
+            # [9] Eq. 12 on the pre-migration observation M decided on
             mig_loss = F.nll_loss(self.mig(b["s_mig"]), b["mig_label"].long())
             self.opt_mig.zero_grad()
             mig_loss.backward()

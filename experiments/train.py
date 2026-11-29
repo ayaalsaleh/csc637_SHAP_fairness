@@ -209,7 +209,7 @@ def main(argv=None, cfg=None):
         while not done:
             # ours: standard SAC warm-up (random actions, no migration for the first 512 steps)
             learning = total_steps >= c["warmup"]
-            obs_mig = aug(obs)                              # pre-migration obs, M decides on it (J3)
+            obs_mig = aug(obs)                              # pre-migration obs, M decides on it
             obs = aug(env.pre_step(agent.migrate(obs_mig) if learning else False))
             a = agent.act(obs) if learning else int(rng.integers(6))
             # ours: done = 1 at the end of the shift (t = T) stops bootstrapping; [9] does not say

@@ -13,5 +13,5 @@ the full validation split). The modules here only re-export the new code:
 | `shap_shield/test_sgds.py` | `tests/test_sgds.py` |
 | `shap_shield/results/` | `results/sev/sgds/` |
 
-Settings: `configs/sev.yaml`, section `sgds:`. Method description, protocol and validation evidence: `docs/SGDS.md`
-and README section 0.
+Settings: `configs/sev.yaml`, section `sgds:`. Method description, protocol and validation evidence: `docs/SGDS.md`;
+final results: README "Main results".

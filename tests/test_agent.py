@@ -88,7 +88,7 @@ def test_network_sizes_from_config():
 
 
 def test_migration_sampled_in_training_argmax_when_greedy(tiny_cfg):
-    """[9] Algorithm 1 line 7: m ~ M(s) during training; argmax at evaluation (J2)."""
+    """[9] Algorithm 1 line 7: m ~ M(s) during training; argmax at evaluation."""
     agent = NGSACM(tiny_cfg, seed=0)
     obs = np.full(16, 0.5, np.float32)
     with torch.no_grad():                         # make M(s) = (0.5, 0.5)
@@ -112,7 +112,7 @@ def test_train_log_columns_with_warmup_only_first_episode(tiny_cfg, tmp_path):
 
 
 def test_buffer_stores_pre_migration_obs_and_label(tiny_cfg, tmp_path):
-    """J3: s_mig is the obs M decided on; its label follows [9] Eq. 12 from s_mig."""
+    """s_mig is the obs M decided on; its label follows [9] Eq. 12 from s_mig."""
     train.main(["--episodes", "1", "--out", str(tmp_path)], cfg=tiny_cfg)
     ck = torch.load(tmp_path / "ckpt.pt", weights_only=False)["buffer"]
     c = tiny_cfg["ngsac"]

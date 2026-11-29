@@ -105,8 +105,9 @@ SHAP reward magenta x, SGDS (ours) green d.
 | H4_shap_waterfall_late | SHAP waterfall, late Urgent message | Feature contributions for the first late Urgent message (same rule as main fig13). | `shap/waterfall_seed0.npz` |
 | H5_shap_waterfall_ontime | SHAP waterfall, on-time Urgent message | The same for the first on-time Urgent message. | `shap/waterfall_seed0.npz` |
 
-Skipped: S12_shift_trace (drawn by `--fig S12_shift_trace` now that `main/data/trace_seed0_test2.parquet`
-exists locally; not yet run); H6 (outage SHAP summary: no message-level outage states are saved).
+Not included: S12_shift_trace (needs `main/data/trace_seed0_test2.parquet`, created by
+`python -m experiments.figtrace_run`; then `--fig S12_shift_trace`); H6 (outage SHAP summary: no message-level
+outage states are saved).
 
 ## diagnostics/
 

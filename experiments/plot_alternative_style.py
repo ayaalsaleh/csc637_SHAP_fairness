@@ -501,7 +501,7 @@ NAME_RULES = [(r"(?<![\w-])NG-SAC-M(?! \[9\])", "NG-SAC-M [9]"), (r"(?<!\w)ours_
 
 
 def method_names(text):
-    """Display names used in every figure of this folder and in its index (Aya, Nov 21): NG-SAC-M -> NG-SAC-M [9],
+    """Display names used in every figure of this folder and in its index: NG-SAC-M -> NG-SAC-M [9],
     ours_act -> SHAP reward, SGDS -> SGDS (ours)."""
     import re
     for pat, rep in NAME_RULES:

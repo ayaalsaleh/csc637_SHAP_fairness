@@ -44,13 +44,13 @@ from env.config import CLASSES, results_dir
 from experiments.bounds import LOG_COLS, Shift
 from experiments.runner import SCENARIOS, log_name
 
-# method label -> run stem pattern and training seeds (ours: the four policies Aya named, Nov 17)
+# method label -> run stem pattern and training seeds (ours: the four main policies)
 METHODS = {"ngsac_m": ("ngsac_m_seed{s}", (0, 1, 2)),
            "static_penalty_b0.2": ("static_penalty_b0.2_seed{s}", (0, 1, 2)),
            "ours_act_b0.2": ("ours_act_b0.2_seed{s}", (0, 1, 2)),
            "ours_act_q_b0.2": ("ours_act_q_b0.2_seed{s}", (0, 1, 2))}
 MILP = "milp_e110"
-SPLIT_ORDER = ("test2", "validation")          # test2 where available, else validation (Aya, Nov 17)
+SPLIT_ORDER = ("test2", "validation")          # test2 where available, else validation
 TAG_ORDER = (None, "screen100")                # full run first, else the 100-episode screen snapshot
 ACTIONS = ["local", "s1", "s2", "s3", "s4", "s5"]
 CLS_ALL = list(CLASSES) + ["All"]

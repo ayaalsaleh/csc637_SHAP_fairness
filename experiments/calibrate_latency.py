@@ -6,7 +6,7 @@ are fitted in the Normal scenario ([9] Table 6):
   2. l_off so that a training-free NG-SAC-M proxy (agents.rules.NGSACProxy:
      11.3 % local, 88.7 % offloaded to a uniformly drawn server) has a mean
      latency of 0.62 s.
-D2 revised in Step 2e (approved by Aya, Nov 11): l_off was first fitted on
+D2 revised in Step 2e (Nov 11): l_off was first fitted on
 the priority rule's 0.768 s. The priority rule offloads only ~20 %, so that
 fit made heavy offloading slow (30-episode NG-SAC-M: 0.89 s, MDR 0.35), while
 [9]'s NG-SAC-M offloads 88.7 % at 0.62 s. The priority rule's latency is now

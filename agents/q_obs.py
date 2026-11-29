@@ -1,4 +1,4 @@
-"""D18 ours_act_q (Aya, Nov 16): the agent observes the class shortfall.
+"""D18 ours_act_q (Nov 16): the agent observes the class shortfall.
 
 Reason (D18): "agent observes class shortfall; lets it prioritise Urgent only when it is behind".
 ours_act_q = ours_act (same reward term, same kappa, reward/act_reward.py) plus 3 observation inputs

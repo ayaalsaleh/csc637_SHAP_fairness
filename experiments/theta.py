@@ -1,6 +1,6 @@
 """Per-class on-time targets theta_k per scenario, from the Parquet logs only.
 
-D11 (Step 3a, agreed by Aya and Nakhoul, Nov 13): theta_k[scenario] = max over the target
+D11 (Step 3a, Nov 13): theta_k[scenario] = max over the target
 methods {NG-SAC-M (3 seeds), priority rule} of the class-k mean D_k. A method's mean D_k is
 the mean over its seeds of the seed means (each seed: D_k per run, then mean over runs;
 plan section 13), never a max over seeds. The static penalty is a competitor, scored like
@@ -18,12 +18,12 @@ A method is given as a log-name prefix:
   priority_rule           (the rules are logged as seed 0)
 Snapshot logs (<run>_ep150_<scenario>.parquet) never match.
 
-Parity targets (--parity; D14, Aya, Nov 16; sensitivity analysis only, the frozen theta stays
+Parity targets (--parity; D14, Nov 16; sensitivity analysis only, the frozen theta stays
 primary): theta_k[scenario] = NG-SAC-M's overall MDR on the validation split (mean over seeds 0-2 of
 the seed means of the per-run MDR), the same value for all three classes. Saved to
 <results>/theta_parity.json (never theta.json); an existing file is kept unless --force.
 
-No-inversion targets (--noinv; D17, Aya, Nov 16; PRIMARY CTFI for the test2 comparison, frozen and
+No-inversion targets (--noinv; D17, Nov 16; PRIMARY CTFI for the test2 comparison, frozen and
 parity are then sensitivity sets): theta_k[scenario] = NG-SAC-M's Informative on-time rate D_I on the
 validation split (D_I per run, mean over runs per seed, then mean over seeds 0-2), the same value for
 all three classes ("no class served worse than the benchmark's best-served class"). Saved to
@@ -243,7 +243,7 @@ def main(argv=None, logdir=None, cfg=None):
         methods = args.methods or list(TARGET_METHODS)
         frozen = res_dir / "theta.json"
         if frozen.exists() and not args.force:
-            raise SystemExit(f"{frozen} exists (frozen targets); use --force only if Aya agreed to refreeze")
+            raise SystemExit(f"{frozen} exists (frozen targets); use --force only to refreeze on purpose")
         out = {}
         for split, path in (("validation", frozen), ("eval", res_dir / "theta_eval.json")):
             res = compute_theta(methods, split, logdir)

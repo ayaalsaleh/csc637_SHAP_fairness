@@ -66,7 +66,7 @@
     "Alert": 0.5,
     "Urgent": 1.0
   },
-  "revision": "Nov 16 (Aya, before training): z-scored action-aware g over all 5 servers, factor 1 + gamma_k g with gamma_k from Step B's SHAP |Delta|",
+  "revision": "Nov 16 (before training): z-scored action-aware g over all 5 servers, factor 1 + gamma_k g with gamma_k from Step B's SHAP |Delta|",
   "g_rule": "ours_act: g = max(0, (load_s<j> - xbar_jk) / sd_jk) for a message sent to server j, xbar_jk, sd_jk over pi_0's on-time class-k validation messages sent to server j (seeds pooled, ddof 1); local (action 0) -> 0; 3-sigma outlier cap g <= 3. Factor 1 + gamma_k g",
   "z_cap": 3.0,
   "gamma_rule": "gamma_k = sum of mean|Delta_kf| over load_s1-load_s5 / max mean|Delta_kf| over all 16 features (shap_selection.json)",

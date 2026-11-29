@@ -34,7 +34,7 @@ patients:
   # correlations HR-SpO2, HR-SBP, SpO2-SBP                                  [9] Sec. 5.1
   corr: {hr_spo2: -0.304, hr_sbp: 0.081, spo2_sbp: -0.018}
   complexity: [0.5, 1.5]  # computational complexity c ~ U[0.5, 1.5]       plan (D1)
-  # D10 (Step 2g): c = U[0.5, 1.5] x (1 + severity_a x HSS). Placeholder: the fitted value in
+  # D10 (Step 2g): c = U[0.5, 1.5] x (1 + severity_a x HSS). Default only: the fitted value in
   # results/sev/latency_calibration.json (experiments/calibrate_severity.py, jointly with
   # l_loc and l_off, so the NG-SAC-M proxy's Urgent on-time rate is [9]'s 39.7 %, Table 13)
   # overrides it once that file exists.
@@ -96,7 +96,7 @@ energy:
 # Base latencies (seconds). They are not reported in [9]. They are fitted by
 # experiments/calibrate_latency.py and written to results/latency_calibration.json,
 # (results/sev/ for this setting, fitted by experiments/calibrate_severity.py)
-# which overrides these placeholders when it exists (decision D2, revised in Step 2e:
+# which overrides these defaults when it exists (decision D2, revised in Step 2e:
 # l_loc -> No Offloading 0.834 s; l_off -> NG-SAC-M proxy 0.62 s, [9] Table 6;
 # the priority rule's 0.768 s is a check only).
 latency:
@@ -142,20 +142,20 @@ ngsac:                      # NG-SAC-M hyperparameters, [9] Table 5 and Sec. 5.2
 static_penalty:             # static fairness penalty baseline, plan section 13.2 (D4)
   # F_static = -beta * w_k for every late message (late or not delivered)
   weights: {Informative: 0.25, Alert: 0.5, Urgent: 1.0}   # fixed class weights, plan section 13.2
-  beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
+  beta: 0.1                 # default; beta is selected on validation seeds 100-109 (plan); override with --beta
   beta_grid: [0.05, 0.1, 0.2, 0.5]                         # plan section 3 / Step C (same grid as beta)
 
 shap_reward:                # F_SHAP and ablations V1-V3, plan section 12-13 (Step C), D12; reward/shap_reward.py
   # F = -beta * kappa * (1 - q_k) * g(x) for late messages; kappa and the feature selection come
   # from <results>/shap_selection.json (experiments/shap_select.py, Step B)
-  beta: 0.1                 # placeholder until beta is selected on validation seeds 100-109 (plan); override with --beta
+  beta: 0.1                 # default; beta is selected on validation seeds 100-109 (plan); override with --beta
   window: 200               # q_k = on-time share of the last 200 class-k messages                   plan section 3
   v2_seed: 0                # fixed seed of V2's random feature per class (drawn in Step B)        ours
 
 act_reward:                 # D15 ours_act / v1_act / v2_act, D16 ours_act_lag (Nov 16); reward/act_reward.py
   # F = -beta * kappa * w_k * (1 - q_k) * (1 + gamma_k * g) for late messages; q_k vs the parity targets (D14);
   # gamma_k, per-server load stats, kappa, E_ref from <results>/shap_selection_act.json (experiments/act_select.py)
-  beta: 0.2                 # placeholder; screen grid 0.2 / 0.5 / 1.0 (Aya, Nov 16); override with --beta   D15
+  beta: 0.2                 # screen grid 0.2 / 0.5 / 1.0 (Nov 16); override with --beta   D15
   window: 200               # q_k window, same as shap_reward.window                                   plan section 3
   v2_seed: 0                # fixed seed of v2_act's random non-server feature per class                D15
   eta: 0.05                 # ours_act_lag step size, override with --eta (screen 0.05 / 0.2)          D16

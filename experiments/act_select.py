@@ -1,6 +1,6 @@
 """D15/D16 set-up: selection file and kappa for ours_act, ours_act_lag, v1_act, v2_act.
 
-Revision after the Step 4 results (Aya, Nov 16); final comparison on the test2 split. No SHAP
+Revision after the Step 4 results (Nov 16); final comparison on the test2 split. No SHAP
 run and no training: everything comes from files that already exist.
   gamma_k                   shap_selection.json (Step B mean|Delta|): sum over load_s1-s5 /
                             max over all 16 features (revised Nov 16)
@@ -159,7 +159,7 @@ def main(argv=None, cfg=None, logdir=None):
            "git_commit": git_commit(), "policy": args.policy, "seeds": args.seeds, "split": "validation",
            "sources": {k: str(p) for k, p in paths.items()},
            "theta_kind": "parity (D14)", "theta": theta, "D_k_pi0": d_pi0, "static_weights": weights,
-           "revision": "Nov 16 (Aya, before training): z-scored action-aware g over all 5 servers, "
+           "revision": "Nov 16 (before training): z-scored action-aware g over all 5 servers, "
                        "factor 1 + gamma_k g with gamma_k from Step B's SHAP |Delta|",
            "g_rule": "ours_act: g = max(0, (load_s<j> - xbar_jk) / sd_jk) for a message sent to server j, "
                      "xbar_jk, sd_jk over pi_0's on-time class-k validation messages sent to server j "

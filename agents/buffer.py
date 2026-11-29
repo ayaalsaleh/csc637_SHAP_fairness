@@ -3,7 +3,7 @@
 Besides the SAC transition, each row stores s_mig, the PRE-migration
 observation the migration net decided on, and its label mig_label
 ([9] Eq. 12). s is the observation after migration (the one the actor saw).
-Storing s_mig separately is ours (J3): M is trained on the states it acts on.
+Storing s_mig separately is ours: M is trained on the states it acts on.
 """
 import numpy as np
 import torch

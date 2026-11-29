@@ -1,5 +1,5 @@
 """Action-aware SHAP correction ours_act (D15), its Lagrangian form ours_act_lag (D16) and the
-ablations v1_act, v2_act (D15). Revision after the Step 4 results (Aya, Nov 16); final
+ablations v1_act, v2_act (D15). Revision after the Step 4 results (Nov 16); final
 comparison on the test2 split (eval seeds 200-229).
 
 For a LATE message i of class k in scenario s (on-time messages get 0):
@@ -12,7 +12,7 @@ For a LATE message i of class k in scenario s (on-time messages get 0):
           class-k messages of scenario s (one window per (scenario, class), as in ShapReward);
           theta^parity = results/sev/theta_parity.json (D14), copied into shap_selection_act.json.
   S_v   = the feature part (the only thing that differs between ours_act, v1_act and v2_act);
-          revised Nov 16 (Aya, before any training) so that the SHAP part is substantive and
+          revised Nov 16 (before any training) so that the SHAP part is substantive and
           covers all 5 servers:
           ours_act  gamma_k * g, ACTION-AWARE: for a message sent to server j (action j = 1-5),
                     g = max(0, (load_s<j> - xbar_jk) / sd_jk), xbar_jk and sd_jk = mean and std of
@@ -27,7 +27,7 @@ For a LATE message i of class k in scenario s (on-time messages get 0):
                     and sd_kf over pi_0's on-time class-k validation messages; same gamma_k. Tests
                     whether SHAP's feature selection matters (absolute z: a random feature has no
                     known "bad" direction; ours).
-          3-sigma outlier cap (D15, Aya Nov 16): g = min(3, max(0, z)) for ours_act / ours_act_lag,
+          3-sigma outlier cap (D15): g = min(3, max(0, z)) for ours_act / ours_act_lag,
           min(3, |z|) for v2_act (Z_CAP), so a few messages on rarely used servers with a small
           sd cannot get a very large penalty.
           v2_act's draw is kept as drawn (fixed seed; redrawing would be selection). Note:
@@ -46,15 +46,15 @@ messages of s (the q_k window), E_ep = mean energy per message of the episode, E
 mean energy per message in s (validation, mean of the 3 seed means; shap_selection_act.json).
 beta_s starts at 0.2 (--beta). It uses the ours_act kappa (same term).
 
-ours_act_q (D18, Aya, Nov 16): exactly the ours_act term and kappa; only the agent's observation
+ours_act_q (D18, Nov 16): exactly the ours_act term and kappa; only the agent's observation
 differs (16 + q_I, q_A, q_U; agents/q_obs.py).
 
-ours_act_q_con (D19, Aya, Nov 17): ours_act_q (same 19 inputs, same action-aware term, class weights,
+ours_act_q_con (D19, Nov 17): ours_act_q (same 19 inputs, same action-aware term, class weights,
 parity switch and kappa, fixed beta) plus a class-weighted energy cost on EVERY message (on time
 or late; revised Nov 17 before any D19 training):
     r_extra_E = -lambda_s * c_k * (e_msg / E_ref_s),   c_k = 1.25 - w_k
 c_k with the D4 weights w_k: Informative 1.0, Alert 0.75, Urgent 0.25 (CON_C0 = 1.25). Reason (gap
-diagnostic, Aya, Nov 17): within-budget routing saves energy on Informative / Alert and spends it on
+diagnostic, Nov 17): within-budget routing saves energy on Informative / Alert and spends it on
 Urgent; a uniform energy cost would also suppress Urgent.
 E_ref_s = NG-SAC-M mean energy per message in s (validation, mean of the 3 seed means; E_ref in
 shap_selection_act.json, as D16). lambda_s is a per-scenario Lagrange multiplier updated after each
@@ -82,7 +82,7 @@ ACT_VARIANTS = ("ours_act", "ours_act_lag", "v1_act", "v2_act", "ours_act_q", "o
 SAME_AS_OURS_ACT = ("ours_act_lag", "ours_act_q", "ours_act_q_con")   # same S_v and kappa as ours_act (D16, D18, D19)
 KAPPA_VARIANTS = ("ours_act", "v1_act", "v2_act")        # ours_act_lag reuses the ours_act kappa
 CONSTANT_IN_CLASS = ["msg_class"]
-Z_CAP = 3.0             # D15 (Aya, Nov 16): 3-sigma outlier cap on g (ours_act) and |z| (v2_act)
+Z_CAP = 3.0             # D15: 3-sigma outlier cap on g (ours_act) and |z| (v2_act)
 # D15: v2_act draws from the features that are neither a server load nor msg_class (10 features)
 V2_ACT_POOL = [f for f in FEATURES if f not in CTRL_FEATURES and f not in CONSTANT_IN_CLASS]
 
@@ -232,7 +232,7 @@ class LagActReward(ActReward):
                 "energy_tol": self.energy_tol, "E_ref": self.e_ref}
 
 
-CON_C0 = 1.25     # D19 (Aya, Nov 17): energy-cost class factor c_k = CON_C0 - w_k (gap diagnostic)
+CON_C0 = 1.25     # D19: energy-cost class factor c_k = CON_C0 - w_k (gap diagnostic)
 
 
 class ConActReward(ActReward):

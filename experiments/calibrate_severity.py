@@ -1,6 +1,6 @@
 """Step 2g: joint calibration of severity_a, l_loc and l_off for the sev setting (D10, D2).
 
-Why (ours, approved by Aya and Nakhoul, Nov 12): in the base env, NG-SAC-M is class-blind
+Why (ours, Nov 12): in the base env, NG-SAC-M is class-blind
 (D_I = D_A = D_U, about 0.80), while [9] reports MDR 72.8 % but Urgent MDR 39.7 %
 (Table 13). [9] does not say why. As for latency (D2), we calibrate to the published
 result: message complexity grows with severity, c = U(0.5, 1.5) x (1 + a x HSS) (D10).
@@ -18,8 +18,8 @@ queueing, also proportional to l_off), and server loads and delivery do not depe
 latency. So for a given a, one run of each policy with l_loc = l_off = 1 gives every
 message's latency for any (l_loc, l_off). For each a we then solve l_loc and l_off
 exactly (the two latency targets) and compute the proxy's Urgent on-time rate; a is
-found by root-finding (brentq) on that rate. This is the alternating fit of the step
-prompt with the two inner fits solved in closed form. The result is then checked with
+found by root-finding (brentq) on that rate. This is an alternating fit with the two
+inner fits solved in closed form. The result is then checked with
 ordinary runs at the fitted values; if any of the three targets is off by more than
 0.005 the script says which and stops without saving.
 Rates here are pooled over the messages of the 10 calibration shifts (ours: smoother than
@@ -48,7 +48,7 @@ from experiments.runner import SCENARIOS, evaluate
 TARGET_NO_OFFLOAD = 0.834   # [9] Table 6, No Offloading latency (s)
 TARGET_NGSAC = 0.62         # [9] Table 6, NG-SAC-M latency (s)
 TARGET_URGENT = 0.397       # [9] Table 13, NG-SAC-M Urgent MDR, 8-hour shift
-TOL = 0.005                 # step prompt: all three within about 0.005
+TOL = 0.005                 # ours: all three targets within about 0.005
 CAL_SEEDS = tuple(range(1000, 1010))   # same calibration seeds as calibrate_latency
 A_MAX = 50.0                # search limit for a (ours)
 # reported checks, never fitted ([9] Tables 6, 13, 15)

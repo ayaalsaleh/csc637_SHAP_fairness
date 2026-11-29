@@ -38,7 +38,7 @@ def test_numbers_match_saved_summary():
 
 
 def test_method_labels():
-    """Display names (Aya, Nov 21) used in every final figure."""
+    """Display names used in every final figure."""
     assert [pf.STYLE[m][0] for m in pf.METHODS] == ["NG-SAC-M [9]", "Priority rule", "Static penalty",
                                                     "SHAP reward", "SGDS (ours)"]
 

@@ -1,8 +1,8 @@
 # SGDS: SHAP-Guided Deadline Shield (main method, D20)
 
-**Status (Nov 18):** code integrated into the project structure (refactor, equivalence-tested: 0 action
-mismatches vs the former shap_shield/ code on the full validation split); settings chosen on validation
-(rho_min 0.5, budget 1.10); final test2 runs pending. Code: `agents/sgds.py`, `agents/sgds_model.py`,
+Settings chosen on validation (rho_min 0.5, budget 1.10); final results on test2 (seeds 200-229) in the README
+("Main results") and `results/sev/sgds/final_summary.csv`. The code is equivalence-tested against the first
+implementation (0 action mismatches on the full validation split). Code: `agents/sgds.py`, `agents/sgds_model.py`,
 `experiments/sgds_run.py`, `experiments/sgds_select.py`, `experiments/sgds_stats.py`; settings:
 `configs/sev.yaml` (`sgds:`); outputs: `results/sev/sgds/`; tests: `tests/test_sgds.py`.
 
@@ -50,7 +50,7 @@ q_k = min(on-time share of the last 200 class-k messages of this shift / theta_k
 - **Fixed in advance, not tuned:** window 200, noinv targets (D17), margin 0.02 s, min_count 10, the local-rescue
   rule (Alert/Urgent below target), and the SHAP weights, xbar and E_ref from existing files.
 - **Chosen on validation only** (`experiments/sgds_select.py`): rho_min in {0.3, 0.5, 0.7} and budget in {1.05, 1.08, 1.10}.
-  The rule is the plan's beta rule (section 13). A point is kept only if, in every scenario, energy and latency
+  The rule is the beta rule of the reward corrections (README "Method details", Step C). A point is kept only if, in every scenario, energy and latency
   are within +10 % of NG-SAC-M and the device/patient guardrails are no more than 5 % below NG-SAC-M. Among the
   kept points, it takes the highest mean CTFI (noinv). Ties go to the weaker intervention.
   The result is in `results/sev/sgds/chosen.json` and in `configs/sev.yaml` (`sgds:`).
@@ -65,7 +65,7 @@ q_k = min(on-time share of the last 200 class-k messages of this shift / theta_k
   weights, so they show that the shield transfers to policies it was not built from.
 - **Compared with (fair: every method with ALL its trained seeds, Nov 18):** NG-SAC-M seeds 0-4 (the paired
   base), static_penalty_b0.2 seeds 0-4, ours_act_b0.2 seeds 0-4 (the training-time correction, D15),
-  v1_act_b0.2 and v2_act_b0.2 (available seeds: 0-1 and 0), the priority rule, and the ours_act_q_con screen
+  v1_act_b0.2 seeds 0-4 and v2_act_b0.2 seeds 0-2, the priority rule, and the ours_act_q_con screen
   points (b0.2 / b0.5, eta 0.1, seeds 0-1, 100 episodes; variant only, stats family "v", never in the main
   tests; neither passed the energy rule on validation). `experiments.sgds_run --compare` with no value evaluates this list;
   a prefix loads `<prefix>_seed<s>` for every s in `--compare-seeds` (default 0-4) that has model.pt, under
@@ -87,8 +87,8 @@ q_k = min(on-time share of the last 200 class-k messages of this shift / theta_k
   shifts) as the secondary check. Holm-Bonferroni within each family x metric. The success criteria (README "Success criteria")
   are checked per scenario.
 
-## 5. Validation evidence so far (validation split, 10 runs x 4 scenarios, NG-SAC-M seeds 0-2; not test results)
-Defaults rho_min 0.5, budget 1.08. Source: `results/sev/sgds/summary_validation_r10_{abl,basepri,baseact}.csv`.
+## 5. Validation evidence (validation split, 10 runs x 4 scenarios, NG-SAC-M seeds 0-2; not test results)
+These runs were made before the settings grid, with rho_min 0.5 and budget 1.08 (the chosen budget is 1.10). Source: `results/sev/sgds/summary_validation_r10_{abl,basepri,baseact}.csv`.
 
 | method | D_I | D_A | D_U | CTFI noinv | energy x (max scen.) | latency x (max scen.) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ CTFI there is 0.94.
     python -m pytest -q tests/test_sgds.py                    # SGDS tests incl. the equivalence test
     python -m experiments.sgds_run --refit --split validation --runs 10 --variants off final rescue minimal uniform random speed --tag abl
     python -m experiments.sgds_select                         # writes results/sev/sgds/chosen.json
-    # test2: see README "Full reproduction" (steps 6a-7) and docs/CHANGELOG.md (Nov 18 refactor entry) for the final / compare / act / base / noise / stats commands
+    # test2: see README "Full reproduction" (steps 6a-7) for the final / compare / act / base / noise / stats commands
 
 Options: `--hard-budget` (or `sgds.hard_budget: true`) also checks NG-SAC-M's own action against the budget
 (default false = D20, used for every reported result). Local base actions are replaced when a server is
@@ -130,5 +130,4 @@ predicted on time (priced variants; local is never a priced candidate).
 - `experiments/sgds_select.py`: the validation grid and `chosen.json`.
 - `experiments/sgds_stats.py`: tests and criteria; writes `final_summary.csv`, `final_tests.csv`, `final_criteria.csv`.
 - `tests/test_sgds.py`, `tests/data/sgds_golden.json`: tests; golden actions made by the pre-refactor code.
-- `results/sev/sgds/old_prototype/`: outputs of the first prototype (superseded).
 - `shap_shield/`: compatibility aliases only (`python -m shap_shield.run` = `python -m experiments.sgds_run`).

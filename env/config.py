@@ -32,7 +32,7 @@ def load_config(path=None):
 
     From <results_dir>/latency_calibration.json: l_loc, l_off (D2) and, if present,
     severity_a (D10, fitted by experiments/calibrate_severity.py; the YAML value is a
-    placeholder until then). Missing keys default to the base env: setting "base",
+    default until then). Missing keys default to the base env: setting "base",
     patients.severity_a 0.
     """
     path = Path(path) if path else ROOT / "configs" / "default.yaml"

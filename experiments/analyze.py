@@ -1,6 +1,6 @@
 """Step 4: evaluation tables, statistics and figures, from the Parquet logs only (plan sections 3-5, 7).
 
-Methods (Step 4, Aya, Nov 16): No Offloading, priority rule, NG-SAC-M, static_penalty_b0.2,
+Methods (Step 4, Nov 16): No Offloading, priority rule, NG-SAC-M, static_penalty_b0.2,
 ours_b0.1, ours_ctrl_b0.5 (D13), v1_b0.5, v2_b0.5, v3_b0.5. Trained methods: seeds 0, 1, 2; the
 rules are training-free and logged as seed 0. Test split = evaluation seeds 42-71 (30 runs).
 
@@ -11,7 +11,7 @@ rules are training-free and logged as seed 0. Test split = evaluation seeds 42-7
    guardrails (plan section 4): Jain of the on-time share across the 3 device types (host_type of
    the device that handled the message) and across the patients (patient_id).
    Seed mean = mean over the 30 runs. Method value = mean +- std (ddof 1) over the seed means.
-   q_k and CTFI (primary; Aya, Nov 16): from the seed's mean D_k (D_k averaged over its 30 runs)
+   q_k and CTFI (primary): from the seed's mean D_k (D_k averaged over its 30 runs)
    with the FROZEN validation theta (results/sev/theta.json, D11), then mean +- std over seeds;
    the same form as theta and beta selection. q_k_run / CTFI_run (secondary): per run, then
    averaged per seed (plan section 14).
@@ -27,14 +27,14 @@ rules are training-free and logged as seed 0. Test split = evaluation seeds 42-7
    D_U and CTFI significantly higher than NG-SAC-M (mean higher and p_holm < 0.05; seed level,
    run level for the 1-seed rules, marked in test_level); energy and latency ratio <= 1.10; device
    and patient guardrail ratio >= 0.95.
-6. Target sets (D14, Aya, Nov 16): q_k, CTFI and the CTFI tests are reported under two target sets,
+6. Target sets (D14, Nov 16): q_k, CTFI and the CTFI tests are reported under two target sets,
    tagged in the "theta" column of summary.csv, tests.csv and criteria.csv: theta=frozen (D11,
    results/sev/theta.json, PRIMARY) and theta=parity (sensitivity analysis: results/sev/theta_parity.json,
    NG-SAC-M overall validation MDR per scenario, the same for all classes; made by
    `python -m experiments.theta --config configs/sev.yaml --parity`). Metrics that do not depend on
    theta appear in both summary rows with equal values and are tested once (theta=frozen rows).
    Holm groups include the theta set, so the parity tests never change the primary p-values.
-7. D17 (Aya, Nov 16): a third target set, theta=noinv (results/sev/theta_noinv.json, NG-SAC-M's
+7. D17 (Nov 16): a third target set, theta=noinv (results/sev/theta_noinv.json, NG-SAC-M's
    validation Informative D_I per scenario, the same for all classes; made by
    `python -m experiments.theta --config configs/sev.yaml --noinv`). It is the PRIMARY CTFI for the
    test2 comparison (--split test2); frozen and parity are sensitivity sets there. On the eval split
@@ -74,7 +74,7 @@ from fairness.metrics import CLASSES, ctfi, jain, run_summary
 
 TRAIN_SEEDS = (0, 1, 2)
 EPISODES = 300
-# (log/run prefix, label, training seeds, has a run folder); Step 4 method list (Aya, Nov 16)
+# (log/run prefix, label, training seeds, has a run folder); Step 4 method list
 METHODS = [
     ("no_offloading", "No Offloading", (0,), False),
     ("priority_rule", "Priority rule", (0,), False),
@@ -87,14 +87,14 @@ METHODS = [
     ("v3_b0.5", "V3 b0.5", TRAIN_SEEDS, True),
 ]
 BASE = "ngsac_m"
-FAMILIES = {   # Step 4 (Aya, Nov 16)
+FAMILIES = {   # Step 4
     "a": [(m, BASE) for m, *_ in METHODS if m != BASE],
     "b": [("ours_ctrl_b0.5", "static_penalty_b0.2"), ("ours_ctrl_b0.5", "ours_b0.1")],
     "c": [("ours_ctrl_b0.5", v) for v in ("v1_b0.5", "v2_b0.5", "v3_b0.5")],
 }
 BASE_METRICS = ["D_I", "D_A", "D_U", "inversions", "MDR", "MDR_urg", "latency", "energy",
                 "guard_device", "guard_patient"]       # do not depend on theta
-QC = ["q_I", "q_A", "q_U", "CTFI"]                     # primary: from the seed's mean D_k (Aya, Nov 16)
+QC = ["q_I", "q_A", "q_U", "CTFI"]                     # primary: from the seed's mean D_k
 QC_RUN = [f"{c}_run" for c in QC]                      # secondary: per run, then averaged
 THETA_SETS = ("frozen", "parity", "noinv")            # D14, D17 (noinv when its file exists)
 PRIMARY = {"eval": "frozen", "test2": "noinv"}           # D17: noinv primary for test2, frozen for eval

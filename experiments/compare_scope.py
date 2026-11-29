@@ -1,6 +1,6 @@
 """Step 2h: choose patients.severity_scope (both / offload) by a fixed rule (D10).
 
-Rule (fixed by Aya before running, Step 2h): for each variant, the mean absolute relative
+Rule (fixed before running, Step 2h): for each variant, the mean absolute relative
 error (MARE) against [9]'s 7 reported Normal-scenario numbers; the smaller MARE wins.
   No Offloading  MDR 31.9 %, Urgent 33.8 %                  [9] Table 13
   priority rule  MDR 42.4 %, Urgent 76.5 %, latency 0.768 s  [9] Tables 6, 13

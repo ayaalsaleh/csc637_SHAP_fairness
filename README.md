@@ -21,13 +21,12 @@ deterministic). Source: `results/sev/sgds/final_summary.csv` (rows `scenario = a
 **Authors:** Aya Al Saleh, Nakhoul Nehra
 **Course:** CSC637 Pervasive Computing and Wireless Networking, Lebanese American University (LAU)
 **Instructor:** Dr. Nadine Abbas
-**Paper and poster:** paper: `<link to paper>` · poster: `<link to poster>`
 
 **Status: Complete. Final results on test2 (seeds 200-229).**
 
 ## Quick start
 
-Python 3.10 or newer (the final runs used Python 3.14.2 on Windows 11). A GPU is needed only for retraining.
+Python 3.10 or newer (tested with Python 3.11 on Windows 11). A GPU is needed only for retraining.
 From the project root:
 
 ```powershell
@@ -123,13 +122,13 @@ file is the base of the SGDS-over-priority ablation.
 Further result files: `results/sev/sgds/final_tests.csv` (Welch t-tests on seed means with Holm-Bonferroni, plus
 paired Wilcoxon on runs) and `final_criteria.csv` (success criteria per scenario). In the criteria file, SGDS
 meets every criterion in all four scenarios: energy ratio 0.968-1.061, latency ratio 0.940-1.047, device
-guardrail 0.998-1.005 and patient guardrail 1.022-1.055 x NG-SAC-M (limit: no more than 5 % below). Every method, SGDS included, still has 2 priority
-inversions on average (D_U < D_A < D_I). The stress test is in `results/sev/outage/summary.csv` and `tests.csv`.
+guardrail 0.998-1.005 and patient guardrail 1.022-1.055 x NG-SAC-M (limit: no more than 5 % below). Every learned method, SGDS included, still has 2 priority
+inversions on average (D_U < D_A < D_I); the priority rule has 1 (D_I < D_U < D_A). The stress test is in `results/sev/outage/summary.csv` and `tests.csv`.
 
 ## Folder structure
 
 ```
-configs/        default.yaml (base setting), sev.yaml (MAIN setting, incl. sgds: and outage:), sev_both.yaml (check)
+configs/        default.yaml (base setting), sev.yaml (MAIN setting, incl. sgds: and outage:), sev_both.yaml (sensitivity check)
 env/            HospitalEnv (Gymnasium): patients, devices, servers, reward ([9] Eqs. 2-6, 10-11, 14)
 agents/         ngsac_m.py (+ networks, buffer), rules.py (No Offloading, priority rule), q_obs.py (D18),
                 sgds.py (SGDS shield, D20), sgds_model.py (completion-time model)
@@ -144,7 +143,7 @@ results/sev/    MAIN setting: calibration, theta*.json, shap_selection*.json, ru
                 alternative_style/, diagnostics/; index of every figure in figures/README.md)
 results/, results/sev_both/   sensitivity settings (base a = 0; severity scope "both")
 results/archive/base_setting/  early base-setting runs (NG-SAC-M seeds 0-2, static-penalty screen; not used in the paper)
-docs/           PROJECT_PLAN.html (full spec), CHANGELOG.md (project log, newest entry first), SGDS.md
+docs/           PROJECT_PLAN.html (pre-coding plan and specification), SGDS.md (SGDS method)
 references/     README.md: every paper cited in the code and docs
 kaggle/         notebook and notes for GPU training on Kaggle
 shap_shield/    compatibility aliases of the SGDS modules (old commands still work)
@@ -290,8 +289,7 @@ After retraining, repeat the reproduction steps above. The ablations v1_act / v2
 
 ### Decisions (D1-D21)
 
-Full text: below, `docs/PROJECT_PLAN.html` section 17 and `docs/CHANGELOG.md` (the entry where each decision was
-made).
+Full text: below (D1-D6 also in `docs/PROJECT_PLAN.html` section 17).
 
 | # | Decision (one line) |
 |---|---|
@@ -334,27 +332,27 @@ made).
   c = U(0.5, 1.5) x (1 + a x HSS) on servers, base U(0.5, 1.5) locally; a, l_loc, l_off fitted jointly so the
   NG-SAC-M proxy's Urgent on-time = 39.7 % ([9] Table 13): a = 0.911, l_loc = 1.355 s, l_off = 0.339 s. Scope
   chosen over "both" (Step 2g, a = 0.881) by the smaller MARE vs [9]'s 7 Normal numbers (4.8 % vs 12.7 %).
-- **D11** Targets (Step 3a, Aya + Nakhoul, Nov 13): theta_k per scenario = max class-k mean D_k (mean over a
+- **D11** Targets (Step 3a, Nov 13): theta_k per scenario = max class-k mean D_k (mean over a
   method's seeds) over {NG-SAC-M (3 seeds), priority rule} only; the static penalty is a competitor and never sets
   targets. Frozen from the VALIDATION logs: `results/sev/theta.json` (provenance inside); `theta_eval.json` from
   eval logs for reporting only (`experiments.theta --freeze`).
-- **D12** Equal penalty strength (Step 3a, Aya + Nakhoul, Nov 13): our term is scaled by kappa = mean static
+- **D12** Equal penalty strength (Step 3a, Nov 13): our term is scaled by kappa = mean static
   penalty (beta = 1, w_k) per late message / mean unscaled F_SHAP per late message, both over the same messages:
   pi_0's late messages (validation logs, 3 seeds) in (scenario, class) pairs where our term is active, q_k < 1
   under the frozen theta (revised Nov 13; pairs with q_k = 1 left out), Step B selection, fixed once before
   training and saved in `shap_selection.json`. Same for V1-V3 (each its own kappa). Same beta grid and selection
   rule for static penalty and ours.
-- **D13** Variant ours_ctrl (Aya, Nov 14, revision after the Nov 14 validation screen): ours with F*_k chosen only
+- **D13** Variant ours_ctrl (Nov 14, revision after the Nov 14 validation screen): ours with F*_k chosen only
   among load_s1-load_s5 (features outside the agent's choice can't steer it); same selection rules,
   constant-in-class exclusion and D12 kappa; reuses `results/sev/shap/phi_seed<s>.parquet` (no new SHAP run);
   `shap_select --candidates ctrl` -> `results/sev/shap_selection_ctrl.json`; runs `ours_ctrl_b<beta>_seed<s>`.
   ours unchanged.
-- **D14** Parity targets (Aya, Nov 16): parity targets added as a sensitivity analysis; frozen targets remain
+- **D14** Parity targets (Nov 16): parity targets added as a sensitivity analysis; frozen targets remain
   primary. theta_k^parity = NG-SAC-M overall MDR per scenario (validation split, mean of the 3 seed means), the
   same for all three classes; `results/sev/theta_parity.json` (`experiments.theta --parity`).
   `experiments.analyze` reports q_k, CTFI, CTFI tests and criteria under both sets (`theta` = frozen / parity);
   kappa, beta and the primary results use only the frozen D11 theta.
-- **D15** Action-aware correction ours_act (Aya, Nov 16; revision after the Step 4 results; final comparison on the
+- **D15** Action-aware correction ours_act (Nov 16; revision after the Step 4 results; final comparison on the
   test2 split; g revised Nov 16 before training): r_extra = -beta kappa w_k (1 - q_k)(1 + gamma_k g) for late
   messages; w_k = D4 weights; q_k vs the parity targets (`theta_parity.json`), window 200 per scenario and class;
   g = max(0, (load_j - xbar_jk) / sd_jk) for a message sent to server j (any of 5), xbar_jk, sd_jk over pi_0's
@@ -364,24 +362,24 @@ made).
   3-sigma outlier cap: g = min(3, max(0, z)) (ours_act, ours_act_lag), min(3, abs(z)) (v2_act). v2_act draw kept
   (fixed seed); note: v2_act's Urgent feature (msg_complexity) is associated with lateness but not actionable.
   `experiments.act_select` -> `results/sev/shap_selection_act.json`. New eval split test2 = seeds 200-229.
-- **D16** ours_act_lag (Aya, Nov 16; revision after the Step 4 results; final comparison on the test2 split):
+- **D16** ours_act_lag (Nov 16; revision after the Step 4 results; final comparison on the test2 split):
   ours_act with beta_s per scenario, after each episode
   beta_s <- clip(beta_s + eta (theta_U - D_U_window) - eta max(0, E_ep / E_ref - 1.10), 0, 2); theta_U parity,
   E_ref = NG-SAC-M validation mean energy per scenario, start 0.2, `--eta`; beta_s logged in train_log.csv; runs
   `ours_act_lag_eta<eta>_seed<s>`. Note: the revision selects on parity targets; frozen targets still reported
   (select_beta default for the 4 revision methods; static penalty with `--theta theta_parity.json` ->
   `beta_static_penalty_parity.json`).
-- **D17** No-inversion targets (Aya, Nov 16): primary CTFI for the test2 comparison. theta_k^noinv = NG-SAC-M's
+- **D17** No-inversion targets (Nov 16): primary CTFI for the test2 comparison. theta_k^noinv = NG-SAC-M's
   Informative D_I per scenario (validation, 3-seed mean), the same for all three classes ("no class served worse
   than the benchmark's best-served class"); `experiments.theta --noinv` -> `results/sev/theta_noinv.json` (never
   overwrites theta.json or theta_parity.json); `experiments.analyze --split test2 --methods ...` reports CTFI under
   noinv (primary), frozen and parity (sensitivity).
-- **D18** ours_act_q (Aya, Nov 16): the agent observes the class shortfall, so it can prioritise Urgent only when
+- **D18** ours_act_q (Nov 16): the agent observes the class shortfall, so it can prioritise Urgent only when
   it is behind. ours_act + 3 observation inputs q_I, q_A, q_U (q_k vs the parity targets, window 200, the reward's
   rule); actor, critics, migration net 16 -> 19 inputs for this method only (all others stay 16); same kappa as
   ours_act, which is its ablation. The observation window starts empty each shift in training and evaluation
-  (confirmed by Aya, Nov 16; reward window unchanged); `agents/q_obs.py`.
-- **D19** ours_act_q_con (Aya, Nov 17): fairness-aware agent with a direct energy constraint; motivated by the
+  (reward window unchanged); `agents/q_obs.py`.
+- **D19** ours_act_q_con (Nov 17): fairness-aware agent with a direct energy constraint; motivated by the
   bounds (within-budget optimal routing reaches 74-91 % Urgent by spending energy on Urgent, saving it on other
   classes). ours_act_q (19 inputs, same term, class weights, parity switch, same kappa) at a fixed beta +
   class-weighted energy cost (reason: gap diagnostic; revised Nov 17 before any D19 run)
@@ -390,7 +388,7 @@ made).
   lambda_s <- clip(lambda_s + eta (E_ep_s / E_ref_s - 1.10), 0, 5), start 0; lambda_s in train_log.csv; runs
   `ours_act_q_con_b<beta>_eta<eta>_seed<s>`; select_beta `--betas` + `--etas` (beta x eta grid);
   `reward/act_reward.ConActReward`.
-- **D20** SGDS, SHAP-Guided Deadline Shield (Nakhoul, Nov 18; merged from sgds-shield): model-based decision-time
+- **D20** SGDS, SHAP-Guided Deadline Shield (Nov 18): model-based decision-time
   layer over frozen NG-SAC-M; selected on validation with the noinv CTFI and the +10 % energy/latency rule; tuning
   grid and design iterations disclosed; NG-SAC-M's own action is never budget-blocked; local actions replaced when
   a server is predicted on time. Completion-time model fitted on NG-SAC-M validation logs; SHAP reservation +
@@ -401,7 +399,7 @@ made).
   static_penalty_b0.2 0-4, ours_act_b0.2 0-4, v1_act/v2_act b0.2 available seeds, ours_act_q_con screen = variant
   only); `experiments.sgds_run`, `experiments.sgds_stats`; outputs in `results/sev/sgds/` (moved from shap_shield/
   on Nov 18, equivalence-tested). Full description: `docs/SGDS.md`.
-- **D21** ServerOutage (Aya, Nov 18; pre-registered): unseen stress test: server 1 down for steps 167-333 of the
+- **D21** ServerOutage (Nov 18; pre-registered): unseen stress test: server 1 down for steps 167-333 of the
   shift; tasks sent to it while down are undelivered; its observed load ratio is 1.0 while down; class mixes of
   Normal and MassCasualty; evaluated on test2 seeds 200-229 with trained models and validation-chosen settings, no
   retraining or retuning. Opt-in env option (configs/sev.yaml `outage:`; scenarios `Normal+Outage`,

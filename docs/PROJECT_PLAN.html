@@ -44,10 +44,9 @@ footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
  <a href="#s5">5 How we prove it</a><a href="#s6">6 Ablations</a><a href="#s7">7 Experiments</a><a href="#s8">8 Compute</a>
  <a href="#s9">9 Novelty</a><a href="#s10">10 Risks</a><a href="#s11">11 Timeline</a>
  <a href="#s16">12 Environment spec</a><a href="#s17">13 Agents &amp; baselines</a><a href="#s18">14 Steps A–C spec</a>
- <a href="#s19">15 Logging</a><a href="#s20">16 Code layout</a><a href="#s21">17 Decisions to confirm</a>
- <a href="#s13">18 Vocabulary</a><a href="#s14">19 Table I rules</a><a href="#s15">20 Status</a>
+ <a href="#s19">15 Logging</a><a href="#s20">16 Code layout</a><a href="#s21">17 Decisions D1–D6</a>
 </nav>
-<div class="box"><b>How to read the spec sections (12–17).</b> Every value is tagged <span class="tag ng">NG-SAC-M</span> (taken from the benchmark paper, with its table or equation) or <span class="tag ours">ours</span> (a setting the benchmark does not report, chosen by us and documented in the paper's Simulation setup). Code must use exactly these values; any change is agreed by both of us and noted here.</div>
+<div class="box"><b>How to read the spec sections (12–17).</b> Every value is tagged <span class="tag ng">NG-SAC-M</span> (taken from the benchmark paper, with its table or equation) or <span class="tag ours">ours</span> (a setting the benchmark does not report, chosen by us and documented in the paper's Simulation setup). This plan was written before coding (Oct 18). Later changes are recorded as decisions D1–D21 in the README; where the two differ, the README describes what was run.</div>
 
 <h2 id="s1">1 · The plan in one paragraph</h2>
 <p><b>Problem.</b> NG-SAC-M (Bouchemal et al., <i>Computer Networks</i> 287, 2026) is a soft actor-critic agent that offloads healthcare messages from staff devices to 5 servers. In its 8-hour shift (Table 13) it delivers <b>72.8%</b> of all messages on time but only <b>39.7%</b> of <b>Urgent</b> ones, while a simple priority rule reaches <b>76.5%</b>. Its variant without migration, NG-SAC, shows 60.7% vs 29.4%. With no offloading, urgent ≈ overall (33.8% vs 31.9%), so the gap is created by the learned policy.</p>
@@ -142,7 +141,7 @@ footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
 <li>Development uses short runs (20–30 episodes). Full runs only once the code is frozen (tag it in git).</li>
 </ul>
 <h2 id="s9">9 · Novelty (scoped claims only)</h2>
-<div class="box">Paper claim: "the reviewed studies do not use SHAP explanations to identify service shortfalls across clinical urgency classes or to guide reward corrections." Never write "no study".</div>
+<div class="box">Paper claim: "the reviewed studies do not use SHAP explanations to identify service shortfalls across clinical urgency classes or to guide reward corrections."</div>
 <p>Filtering the 16 reviewed studies (verified Table I): 16 → healthcare IoT 13 → urgency-aware 5 → fairness measured 2 (NG-SAC-M, Taj) → fairness enforced 1 (Taj) → XAI on the offloading agent 0 → XAI-guided correction: our work only.</p>
 <div class="tbl"><table>
 <tr><th>Closest work</th><th>Does</th><th>Does not</th></tr>
@@ -150,7 +149,7 @@ footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
 <tr><td>Liu et al. 2025</td><td>Minimum success rate per device</td><td>Not per urgency class; no explanation</td></tr>
 <tr><td>Kumaran et al. 2026</td><td>Response time per priority level</td><td>No targets, no fairness measure, no explanation</td></tr>
 <tr><td>NG-SAC-M 2026</td><td>Reports urgent-only delivery</td><td>No class targets; accepts low fairness; no explanation</td></tr>
-<tr><td>RSA2C, ICML 2026 (not yet cited)</td><td>SHAP guides actor-critic training</td><td>Robot control; no fairness, no offloading</td></tr>
+<tr><td>RSA2C, ICML 2026</td><td>SHAP guides actor-critic training</td><td>Robot control; no fairness, no offloading</td></tr>
 </table></div>
 
 <h2 id="s10">10 · Risks and fallbacks</h2>
@@ -307,9 +306,9 @@ footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
 </table></div>
 <p>Git repo, one config file per method, every run reproducible from (config, seed). The final deliverables also need a documented code folder with a README and a references folder (project description).</p>
 
-<h2 id="s21">17 · Decisions to confirm together before coding</h2>
+<h2 id="s21">17 · Design decisions D1–D6</h2>
 <div class="tbl"><table>
-<tr><th>#</th><th>Decision</th><th>Recommendation</th></tr>
+<tr><th>#</th><th>Question</th><th>Decision</th></tr>
 <tr><td>D1</td><td>The state contains "computational complexity", but the paper's latency equation (2) does not use it.</td><td>Multiply both base latencies by c<sub>i</sub> (section 12.2) and add c<sub>i</sub> to Eq. (2) in the final paper; otherwise the feature has no effect.</td></tr>
 <tr><td>D2</td><td>Calibration target for ℓ<sub>off</sub></td><td>Revised Nov 11 (Step 2e): fit so a heavy-offloading NG-SAC-M proxy gives 0.62 s; the priority rule's 0.768 s is a check.</td></tr>
 <tr><td>D3</td><td>Training scenario</td><td>Cycle the 4 scenarios across episodes, so one policy per method is evaluated in all four.</td></tr>
@@ -317,33 +316,6 @@ footer{margin-top:30px;font-size:.82rem;color:var(--muted)}
 <tr><td>D5</td><td>Statistics with 3 seeds</td><td>Keep the paper's seed-mean tests; also report run-level tests as a secondary check.</td></tr>
 <tr><td>D6</td><td>Hidden layers</td><td>Actor 16-256-256-128-6 and migration net 16-64-32-2 ([9] Sec. 4.4); critics 2 × 256 (ours). Changed Nov 11 (was 2 × 256 for all).</td></tr>
 </table></div>
-<h2 id="s13">18 · One vocabulary (use these exact terms everywhere)</h2>
-<ul>
-<li>Method: <b>"SHAP-guided reward adjustment"</b>; overall approach: "SHAP-guided fairness correction".</li>
-<li>Metric: <b>CTFI</b>; ratio <b>q<sub>k</sub></b>; target <b>θ<sub>k</sub></b>. Classes: <b>Informative, Alert, Urgent</b>.</li>
-<li>Steps: <b>A</b> class-level fairness measurement, <b>B</b> SHAP-based shortfall analysis, <b>C</b> SHAP-guided reward adjustment.</li>
-<li>SHAP: "state features <b>associated with</b>" shortfalls, never "cause".</li>
-<li>Never promise results: "we evaluate whether…". Never write "no study": "the reviewed studies…".</li>
-<li>QoE = latency + on-time delivery. Scenarios: "scenarios of increasing clinical load".</li>
-</ul>
-<h2 id="s14">19 · Table I column rules (all 16 rows verified against full papers)</h2>
-<p>A check mark means the paper shows evidence of that exact capability. Not reported means X. Never infer.</p>
-<div class="tbl"><table>
-<tr><th>Column</th><th>Rule</th><th>Borderline decisions</th></tr>
-<tr><td>Healthcare IoT</td><td>Targets healthcare / medical IoT</td><td>Abbass, Zhang, Hu = X</td></tr>
-<tr><td>Energy</td><td>In the objective and reported in results</td><td>Ahlawat, Hu = X</td></tr>
-<tr><td>QoE</td><td>Per-task latency or deadline satisfaction reported as an outcome</td><td>Jiang (combined cost only), Ahlawat (input only) = X</td></tr>
-<tr><td>Urgency-aware</td><td>Decisions use clinical urgency/severity; deadlines alone don't count</td><td>✓ NG-SAC-M, Taj, Hasan, Kumaran, Khan</td></tr>
-<tr><td>Fairness measured</td><td>Computes a fairness metric on outcomes (narrow rule)</td><td>✓ NG-SAC-M, Taj, Liu, Jadoon, Abbass, Hu; Kumaran, Khan = X</td></tr>
-<tr><td>Fairness enforced</td><td>A defined fairness goal shapes objective, reward, constraints or allocation</td><td>✓ Taj, Liu, Jadoon, Abbass, Hu; Khan, Zhang (load balancing) = X</td></tr>
-<tr><td>XAI on offloader</td><td>Explains the offloading agent itself</td><td>✓ Hu only; Khan (classifier), Abbass (dashboard) = X</td></tr>
-<tr><td>XAI-guided correction</td><td>Explanations drive an actual change</td><td>No reviewed study; Proposed Work = ✓</td></tr>
-</table></div>
-
-<h2 id="s15">20 · Status</h2>
-<p><span class="tag done">done</span> Milestone 2 report: abstract, introduction (4 contributions), literature review and Table I, System Model (Eq. 1–5, Figure 1), Proposed Approach (Steps A–C, Eq. 6–9, Figure 2), Plan Forward. 4 pages including 22 references; compiles with no errors. Final version: Nakhoul's Oct 18 file (q<sub>k</sub> notation, P = 50, 10-step load window, queueing, 3 seeds).</p>
-<p><span class="tag todo">next</span> Submit Oct 20 → confirm decisions D1–D6 (section 17) → start coding Oct 21 (section 11).</p>
-<div class="box warn"><b>For the final paper (6 pages):</b> grow the reference list to at least 25 (e.g. RSA2C, ICML 2026); move the Plan Forward setup into a Results section; apply D1 and D2 to the text if adopted; add Results and Conclusion.</div>
 <footer>Benchmark values: Bouchemal, Zendaoui &amp; Bouchemal Siari, "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare," <i>Computer Networks</i> 287 (2026) 112535 — §3.3–3.4, §4, §5.1–5.3, Tables 3–6 and 13, Eq. 1–17, Algorithm 1.</footer>
 </main>
 </body>
