@@ -11,7 +11,7 @@ Tests (two-sided, alpha 0.05, Holm-Bonferroni within each family x metric over t
 Families: (a) SGDS vs NG-SAC-M; (b) SGDS vs the other methods (static penalty, ours_act, ours_act_q,
 priority rule, v1_act, v2_act; all trained seeds); (c) SGDS vs its ablations (rescue, minimal, uniform, random,
 speed); (v) screen variants (100-episode runs, label "(<n>ep)", e.g. ours_act_q_con): reported, own family.
-Criteria (CLAUDE.md, fixed before running): D_U and CTFI (noinv, D17 primary for test2) significantly
+Criteria (README "Success criteria", plan section 5; fixed before running): D_U and CTFI (noinv, D17 primary for test2) significantly
 higher than NG-SAC-M; energy and latency within +10 %; device and patient guardrails no more than 5 %
 below NG-SAC-M; checked per scenario.
 

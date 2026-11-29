@@ -23,7 +23,7 @@ rules are training-free and logged as seed 0. Test split = evaluation seeds 42-7
    the family (ours: one correction per reported number). p_holm_family (stricter, extra): Holm over
    every test of the family at that level. A 1-seed method (the rules) has no seed-level test.
    Run-level CTFI tests use CTFI_run (the per-run form; column "column" in tests.csv).
-4. Success criteria (CLAUDE.md section 3, plan section 5), per method of family (a) and scenario:
+4. Success criteria (README "Success criteria", plan section 5), per method of family (a) and scenario:
    D_U and CTFI significantly higher than NG-SAC-M (mean higher and p_holm < 0.05; seed level,
    run level for the 1-seed rules, marked in test_level); energy and latency ratio <= 1.10; device
    and patient guardrail ratio >= 0.95.

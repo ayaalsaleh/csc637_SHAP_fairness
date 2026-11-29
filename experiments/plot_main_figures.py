@@ -47,7 +47,7 @@ OUT = SEV / "figures" / "main"
 SCEN = ["Normal", "FluOutbreak", "COVIDWave", "MassCasualty"]
 SC_LABEL = {"Normal": "Normal", "FluOutbreak": "Flu outbreak", "COVIDWave": "COVID wave",
             "MassCasualty": "Mass casualty"}
-CLASSES = ["Informative", "Alert", "Urgent"]           # fixed order, capitalized (CLAUDE.md rule 8)
+CLASSES = ["Informative", "Alert", "Urgent"]           # fixed order, capitalized (README "Key terms")
 W, H = 3.5, 2.3                                        # IEEE single-column width (in)
 
 # ------------------------------------------------------------------------------------------------ style (ours)

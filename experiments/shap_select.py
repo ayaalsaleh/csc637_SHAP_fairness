@@ -1,6 +1,6 @@
 """Step B: SHAP feature selection on NG-SAC-M (pi_0) and the D12 strength constant kappa.
 
-Plan section 12 / CLAUDE.md section 3. For each NG-SAC-M seed (validation logs, seeds 100-109,
+Plan section 12 / README "Method details". For each NG-SAC-M seed (validation logs, seeds 100-109,
 all 4 scenarios pooled):
   1. load <results>/runs/ngsac_m_seed<s>/model.pt (the actor);
   2. background = 256 states from the seed's validation logs, stratified by class (ours: equal

@@ -5,7 +5,7 @@ For a LATE message i of class k (not delivered within tau_max) in scenario s:
     F = -beta * kappa_v * (1 - q_k) * g_v(x_i)
 
   q_k   = min(share_k / theta_k[s], 1), share_k = on-time share of the last `window` (200)
-          class-k messages seen in training (plan section 3 / CLAUDE.md section 3);
+          class-k messages seen in training (plan section 3 / README "Method details");
           theta = the frozen D11 targets (copied into shap_selection.json by Step B).
           Ours: one window per (scenario, class), because theta_k is per scenario and the
           scenario changes every episode (D3); the window includes the current message.

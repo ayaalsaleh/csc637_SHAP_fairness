@@ -84,8 +84,8 @@ q_k = min(on-time share of the last 200 class-k messages of this shift / theta_k
   much the RL base contributes.
 - **Robustness:** the shield with Gaussian noise added to its latency predictions (sd 0.05 s and 0.10 s).
 - **Statistics (`experiments/sgds_stats.py`, D5):** Welch on seed means (primary) and paired Wilcoxon on runs (same base, same
-  shifts) as the secondary check. Holm-Bonferroni within each family x metric. CLAUDE.md criteria are checked
-  per scenario.
+  shifts) as the secondary check. Holm-Bonferroni within each family x metric. The success criteria (README "Success criteria")
+  are checked per scenario.
 
 ## 5. Validation evidence so far (validation split, 10 runs x 4 scenarios, NG-SAC-M seeds 0-2; not test results)
 Defaults rho_min 0.5, budget 1.08. Source: `results/sev/sgds/summary_validation_r10_{abl,basepri,baseact}.csv`.
@@ -114,7 +114,7 @@ CTFI there is 0.94.
     python -m pytest -q tests/test_sgds.py                    # SGDS tests incl. the equivalence test
     python -m experiments.sgds_run --refit --split validation --runs 10 --variants off final rescue minimal uniform random speed --tag abl
     python -m experiments.sgds_select                         # writes results/sev/sgds/chosen.json
-    # test2: see docs/PROGRESS.md (Nov 18 refactor entry) for the final / compare / act / base / noise / stats commands
+    # test2: see README "Full reproduction" (steps 6a-7) and docs/CHANGELOG.md (Nov 18 refactor entry) for the final / compare / act / base / noise / stats commands
 
 Options: `--hard-budget` (or `sgds.hard_budget: true`) also checks NG-SAC-M's own action against the budget
 (default false = D20, used for every reported result). Local base actions are replaced when a server is

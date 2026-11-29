@@ -33,7 +33,7 @@ from experiments.train import METHODS
 from fairness.metrics import CLASSES, ctfi, inversions
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "configs" / "sev.yaml"          # main setting (CLAUDE.md section 4)
+CONFIG = ROOT / "configs" / "sev.yaml"          # main setting (README "Folder structure")
 TARGETS = {"frozen": "theta.json", "parity": "theta_parity.json", "noinv": "theta_noinv.json"}   # D11, D14, D17
 # Fair test2 comparison (ours, Nov 18): every competitor with ALL its trained seeds (prefix -> <prefix>_seed<s>
 # for s in --compare-seeds that have model.pt), not one seed. ours_act_q_con = 100-episode screen, variant only

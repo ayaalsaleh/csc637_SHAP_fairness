@@ -1,10 +1,10 @@
 # References
 
 This list covers every paper cited in the code (docstrings and comments) and in `docs/`. The column "Where"
-shows where each one is cited. Only the benchmark PDF is stored in the repository (`docs/NG-SAC-M_benchmark.pdf`).
-Nothing else was downloaded.
+shows where each one is cited. No PDFs are stored in the repository; [9] is cited by its DOI,
+https://doi.org/10.1016/j.comnet.2026.112535.
 
-**DOI source.** The DOI of [9] comes from the metadata of the PDF in `docs/`. The code and docs name the other
+**DOI source.** The DOI of [9] was taken from the metadata of the published PDF. The code and docs name the other
 works only by author, venue and year; their full references and DOIs were added from the standard published
 versions and are marked "check". Check each one against the publisher page before it goes into the paper's
 bibliography.
@@ -13,7 +13,7 @@ bibliography.
 
 | Key | Full reference | DOI | Where |
 |---|---|---|---|
-| [9] | N. Bouchemal, N. Zendaoui, N. Bouchemal Siari, "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare," *Computer Networks*, vol. 287, Art. no. 112535, 2026. | 10.1016/j.comnet.2026.112535 (from the PDF) | everywhere ("[9]"); `docs/NG-SAC-M_benchmark.pdf` |
+| [9] | N. Bouchemal, N. Zendaoui, N. Bouchemal Siari, "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare," *Computer Networks*, vol. 287, Art. no. 112535, 2026. | [10.1016/j.comnet.2026.112535](https://doi.org/10.1016/j.comnet.2026.112535) | everywhere ("[9]") |
 
 ## 2. Papers cited in the code and docs
 

@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCEN = ["Normal", "FluOutbreak", "COVIDWave", "MassCasualty"]
 SC_LABEL = {"Normal": "Normal", "FluOutbreak": "Flu", "COVIDWave": "COVID", "MassCasualty": "Mass\nCas.",
             "all": "All"}
-CLASSES = ["Informative", "Alert", "Urgent"]          # fixed class order (CLAUDE.md)
+CLASSES = ["Informative", "Alert", "Urgent"]          # fixed class order (README "Key terms")
 TAGS_MAIN = ("final", "compare", "act", "base")       # sgds_stats order: first occurrence of a method wins
 COL_W, DBL_W = 3.5, 7.16                              # IEEE column / double-column width (in)
 

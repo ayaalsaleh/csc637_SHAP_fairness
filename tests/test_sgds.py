@@ -212,7 +212,7 @@ def test_counterfactual_latency_and_model_check(parts):
 def test_equivalence_with_shap_shield(parts):
     """Refactor check (Nov 18): the new code gives exactly the old shap_shield actions, on-time count, energy and
     shield counters on a few validation shifts (every variant, NG-SAC-M seed 0; priority base; noise 0.05).
-    The full validation set (seeds 100-109, NG-SAC-M seeds 0-2) was checked once: 0 mismatches (PROGRESS.md)."""
+    The full validation set (seeds 100-109, NG-SAC-M seeds 0-2) was checked once: 0 mismatches (docs/CHANGELOG.md)."""
     from experiments.sgds_run import load_agent
     g = json.loads(GOLDEN.read_text())
     cfg = parts[0]
