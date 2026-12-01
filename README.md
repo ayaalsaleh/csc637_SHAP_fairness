@@ -47,17 +47,18 @@ All commands run from the repository root. Every script uses `configs/sev.yaml` 
 
 ```bash
 python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_noise05 test2_r30_noise10
-python -m experiments.plot_main_figures
-python -m experiments.make_tables
+python -m experiments.plot_main_figures   # Figs. 3-5 -> results/sev/figures/main/
+python -m experiments.make_tables         # Tables  -> results/sev/tables/
+python -m experiments.make_talk_media     # presentation: example message + shift animation -> results/sev/figures/talk/
 ```
 
 ### Where each figure and table is
 
 | Paper | File | Script |
 |---|---|---|
-| Fig. 3 (SHAP gap, late vs on time) | `results/sev/figures/main/fig2_shap_gap_compact.{pdf,png}` | `experiments/plot_main_figures.py` |
-| Fig. 4 (on-time delivery per class) | `results/sev/figures/main/fig3_class_delivery.{pdf,png}` | `experiments/plot_main_figures.py` |
-| Fig. 5 (Urgent delivery per scenario) | `results/sev/figures/main/fig9_urgent_scenario.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 3 (SHAP gap, late vs on time) | `results/sev/figures/main/fig3_shap_gap.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 4 (on-time delivery per class) | `results/sev/figures/main/fig4_class_delivery.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 5 (Urgent delivery per scenario) | `results/sev/figures/main/fig5_urgent_scenario.{pdf,png}` | `experiments/plot_main_figures.py` |
 | Table II (settings) | `results/sev/tables/settings.tex`, `configs/sev.yaml` | `experiments/make_tables.py` |
 | Table III (Normal scenario) | `results/sev/sgds/final_summary.csv` (`scenario = Normal`) | `experiments/sgds_stats.py` |
 | Table IV (SGDS ablation) | `results/sev/tables/sgds_ablation.tex` | `experiments/make_tables.py` |

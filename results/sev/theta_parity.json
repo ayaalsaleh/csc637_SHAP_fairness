@@ -94,6 +94,6 @@
   "setting": "sev",
   "date": "2026-11-16",
   "git_commit": "a37b1a6",
-  "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
+  "logdir": "results/sev/logs",
   "use": "check on CTFI; q_k target of the SHAP-guided reward during training"
 }

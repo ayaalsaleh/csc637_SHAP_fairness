@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from env.config import RESULTS, load_config, results_dir
+from env.config import RESULTS, load_config, rel_path, results_dir
 from experiments.runner import SCENARIOS, SPLITS, split_suffix
 from fairness.metrics import CLASSES, on_time_rates
 
@@ -162,7 +162,7 @@ def provenance(cfg, logdir):
     from experiments.train import git_commit           # local import: train imports torch
     return {"frozen": True, "setting": cfg.get("setting", "base"),
             "date": datetime.date.today().isoformat(), "git_commit": git_commit(),
-            "logdir": str(logdir)}
+            "logdir": rel_path(logdir)}
 
 
 def print_theta(res, label):
@@ -243,7 +243,7 @@ def main(argv=None, logdir=None, cfg=None):
     if not args.methods or not args.out:
         ap.error("--methods and --out are required without --freeze")
     res = compute_theta(args.methods, args.split, logdir)
-    res["logdir"] = str(logdir)
+    res["logdir"] = rel_path(logdir)
     res["frozen"] = False
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(res, indent=2))

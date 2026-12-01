@@ -48,7 +48,7 @@ import torch
 
 from agents.ngsac_m import NGSACM
 from env import FEATURES, load_config
-from env.config import CLASSES, results_dir
+from env.config import CLASSES, rel_path, results_dir
 from experiments.runner import SCENARIOS, log_name
 from reward.shap_reward import CTRL_FEATURES, feature_part
 
@@ -253,11 +253,11 @@ def main_ctrl(args, cfg, res_dir, logdir, out_dir):
            "candidates": "ctrl", "candidate_features": CTRL_FEATURES,
            "candidates_rule": "F*_k only among the server-load features, the part of the state the "
                               "offloading action can change",
-           "phi_source": [str(phi_dir / f"phi_seed{s}.parquet") for s in args.seeds],
+           "phi_source": [rel_path(phi_dir / f"phi_seed{s}.parquet") for s in args.seeds],
            "phi_note": "SHAP values reused from the full SHAP run (no new SHAP run)",
            "top": args.top, "min_seeds": args.min_seeds,
            "excluded_constant_in_class": CONSTANT_IN_CLASS, "features": FEATURES,
-           "theta_file": str(theta_path), "theta": theta, "D_k_pi0": d_pi0,
+           "theta_file": rel_path(theta_path), "theta": theta, "D_k_pi0": d_pi0,
            "static_weights": cfg["static_penalty"]["weights"],
            "kappa": {"ours_ctrl": kap["ours_ctrl"]["kappa"]}, "kappa_detail": kap,
            "kappa_rule": "same as shap_selection.json, with the ctrl selection",
@@ -364,7 +364,7 @@ def main(argv=None, cfg=None, logdir=None):
            "excluded_constant_in_class": CONSTANT_IN_CLASS,
            "exclusion_rule": "features constant within a class are excluded from F*_k before ranking",
            "sample_seed": args.sample_seed, "seconds_per_seed": timing, "features": FEATURES,
-           "theta_file": str(theta_path), "theta": theta, "D_k_pi0": d_pi0,
+           "theta_file": rel_path(theta_path), "theta": theta, "D_k_pi0": d_pi0,
            "static_weights": cfg["static_penalty"]["weights"],
            "kappa": {"ours": kap["ours"]["kappa"]}, "kappa_detail": kap,
            "kappa_rule": "mean static penalty per late message / mean unscaled "

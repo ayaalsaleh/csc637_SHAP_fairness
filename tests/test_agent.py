@@ -195,13 +195,13 @@ def test_max_hours_stops_with_checkpoint_then_resumes(tiny_cfg, tmp_path):
 
 
 def test_meta_has_run_info(tiny_cfg, tmp_path):
-    """meta.json records git commit, loaded l_loc / l_off, machine name and device."""
+    """meta.json records git commit, loaded l_loc / l_off and device (no machine name)."""
     train.main(["--episodes", "1", "--device", "cpu", "--out", str(tmp_path)], cfg=tiny_cfg)
     meta = json.loads((tmp_path / "meta.json").read_text())
     assert isinstance(meta["git_commit"], str) and meta["git_commit"]
     assert meta["l_loc"] == tiny_cfg["latency"]["l_loc"]
     assert meta["l_off"] == tiny_cfg["latency"]["l_off"]
-    assert isinstance(meta["machine"], str) and meta["machine"]
+    assert "machine" not in meta
     assert meta["device"] == "cpu"
 
 

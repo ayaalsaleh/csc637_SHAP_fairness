@@ -1,5 +1,5 @@
 {
-  "config": "C:\\Users\\LenovoP330-01-Adm01\\csc637_SHAP_fairness\\configs\\sev.yaml",
+  "config": "configs/sev.yaml",
   "split": "test2",
   "runs": 30,
   "seeds": [

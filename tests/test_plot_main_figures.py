@@ -8,7 +8,7 @@ import pytest
 
 from experiments import plot_main_figures as pf
 
-FIGS = ["fig2_shap_gap_compact", "fig3_class_delivery", "fig9_urgent_scenario"]
+FIGS = ["fig3_shap_gap", "fig4_class_delivery", "fig5_urgent_scenario"]
 
 
 @pytest.mark.skipif(not (pf.SG / "seed_level_test2_r30_final.csv").exists(), reason="no test2 files")

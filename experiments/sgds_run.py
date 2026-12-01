@@ -24,7 +24,7 @@ from agents.rules import PriorityRule
 from agents.sgds import DEFAULTS, LOCAL_RULES, VARIANTS, SGDSPolicy
 from agents.sgds_model import CompletionModel, check, fit, refs
 from env import load_config
-from env.config import results_dir
+from env.config import rel_path, results_dir
 from experiments.stats import guardrails
 from experiments.runner import SPLITS, evaluate
 from experiments.train import METHODS
@@ -234,7 +234,7 @@ def main(argv=None):
     sm = seed_level(pr, thetas)
     sm.to_csv(out / f"seed_level_{tag}.csv", index=False)
     pd.DataFrame(stats).to_csv(out / f"shield_stats_{tag}.csv", index=False)
-    (out / f"config_{tag}.json").write_text(json.dumps({**vars(args), "trigger": trigger, **st,
+    (out / f"config_{tag}.json").write_text(json.dumps({**vars(args), "config": rel_path(args.config), "trigger": trigger, **st,
                                                         "eval_seeds": list(seeds)}, indent=2))
     overall, by_sc = summarize(sm, base_label)
     by_sc.to_csv(out / f"summary_by_scenario_{tag}.csv", index=False)

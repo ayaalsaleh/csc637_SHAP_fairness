@@ -164,6 +164,6 @@
   "setting": "sev",
   "date": "2026-11-16",
   "git_commit": "53b2388",
-  "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
+  "logdir": "results/sev/logs",
   "use": "primary targets for CTFI and for the SGDS shield"
 }

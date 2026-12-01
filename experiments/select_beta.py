@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from env import load_config
-from env.config import results_dir
+from env.config import rel_path, results_dir
 from experiments.runner import SCENARIOS, log_name
 from experiments.theta import find_logs
 from experiments.train import run_name
@@ -229,7 +229,7 @@ def main(argv=None, logdir=None):
         "method": args.method, "setting": cfg.get("setting", "base"), "chosen_beta": chosen,
         "grid_param": by, "seed": seeds[0] if len(seeds) == 1 else None, "seeds": seeds, "seeds_used": used,
         "prefer_tag": args.prefer_tag, "grid": list(betas), "missing": missing, "split": "validation",
-        "theta_file": str(theta_path), "theta_kind": "parity" if tfile.get("parity") else theta_kind,
+        "theta_file": rel_path(theta_path), "theta_kind": "parity" if tfile.get("parity") else theta_kind,
         "baseline_mean_CTFI_frozen": base_frozen,
         "theta_methods": tfile.get("methods"), "theta_frozen": bool(tfile.get("frozen")),
         "baseline": args.baseline, "baseline_seeds": base_seeds,

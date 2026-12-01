@@ -1,0 +1,82 @@
+{
+  "scenario": "MassCasualty",
+  "base_seed": 0,
+  "shifts": 30,
+  "methods": {
+    "NG-SAC-M": {
+      "animation_final": 0.4733764899907214,
+      "saved_per_run_mean (per_run_test2_r30_final.csv, seed 0)": 0.4733764899907214,
+      "saved_seed_level (seed_level_test2_r30_final.csv, seed 0)": 0.4733764899907214,
+      "diff_animation_vs_saved": 0.0,
+      "last_30min_bin": 0.423269774887422,
+      "mean_of_16_bins": 0.47297872379227957,
+      "bins_30min": [
+        0.523,
+        0.4647,
+        0.4925,
+        0.4747,
+        0.5003,
+        0.4383,
+        0.4587,
+        0.4873,
+        0.5016,
+        0.4892,
+        0.4817,
+        0.4908,
+        0.4393,
+        0.432,
+        0.4703,
+        0.4233
+      ],
+      "five_seed_mean (summary_by_scenario_test2_r30_final.csv)": 0.4747726001159438
+    },
+    "SGDS-final": {
+      "animation_final": 0.7473566344664826,
+      "saved_per_run_mean (per_run_test2_r30_final.csv, seed 0)": 0.7473566344664826,
+      "saved_seed_level (seed_level_test2_r30_final.csv, seed 0)": 0.7473566344664826,
+      "diff_animation_vs_saved": 0.0,
+      "last_30min_bin": 0.7473044928927283,
+      "mean_of_16_bins": 0.749717712262175,
+      "bins_30min": [
+        0.7965,
+        0.6617,
+        0.6819,
+        0.7203,
+        0.7654,
+        0.7149,
+        0.7472,
+        0.7715,
+        0.746,
+        0.7542,
+        0.789,
+        0.774,
+        0.7725,
+        0.7847,
+        0.7684,
+        0.7473
+      ],
+      "five_seed_mean (summary_by_scenario_test2_r30_final.csv)": 0.7484157496518811
+    }
+  },
+  "max_abs_diff_per_shift_D_U_trace_vs_saved": 0.0,
+  "n_shift_pairs_compared": 60,
+  "urgent_target_noinv": 0.8063745158967276,
+  "curve_starts_at_step": 5,
+  "replay_vs_trace": {
+    "rows": 30000,
+    "identical_decisions_and_outcomes": true,
+    "max_abs_latency_diff": 0.0
+  },
+  "example_candidates": {
+    "paired_messages": 15000,
+    "same_message_in_both_runs": 14061,
+    "urgent_late_vs_on_time": 1608,
+    "same_proposal_and_sgds_on_a_server": 347,
+    "top10pct_hss": 35
+  },
+  "media": {
+    "mp4": "results/sev/figures/talk/urgent_shift.mp4",
+    "gif": "results/sev/figures/talk/urgent_shift.gif",
+    "png": "results/sev/figures/talk/urgent_shift_last.png"
+  }
+}
