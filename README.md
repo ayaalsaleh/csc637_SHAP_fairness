@@ -39,6 +39,7 @@ All commands run from the repository root. Every script uses `configs/sev.yaml` 
 python -m experiments.plot_main_figures   # Figs. 3-5 -> results/sev/figures/main/
 python -m experiments.make_tables         # Tables  -> results/sev/tables/
 python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_noise05 test2_r30_noise10
+python -m experiments.make_talk_media     # presentation: example message + shift animation -> results/sev/figures/talk/
 ```
 
 | Paper | File | Script |

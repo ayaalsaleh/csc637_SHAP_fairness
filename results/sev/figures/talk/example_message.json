@@ -1,0 +1,64 @@
+{
+  "scenario": "MassCasualty",
+  "shift_run": 4,
+  "eval_seed": 204,
+  "step": 442,
+  "time_in_shift": "07:04",
+  "patient_id": 16,
+  "condition": "RespDistress",
+  "class": "Urgent",
+  "vital_signs": {
+    "HR_bpm": 121.0,
+    "SpO2_pct": 87.3,
+    "SBP_mmHg": 159.6
+  },
+  "HSS": 0.938,
+  "tau_max_s": 0.7,
+  "NG-SAC-M": {
+    "action": 4,
+    "where": "server 4",
+    "server_load_tasks": 2.0,
+    "server_capacity": 10,
+    "server_load_ratio": 0.2,
+    "latency_s": 1.353,
+    "on_time": false
+  },
+  "SGDS": {
+    "action": 1,
+    "where": "server 1",
+    "server_load_tasks": 1.0,
+    "server_capacity": 3,
+    "server_load_ratio": 0.333,
+    "latency_s": 0.676,
+    "on_time": true,
+    "ngsac_m_proposal_in_this_state": 4,
+    "overrode": true,
+    "predicted_latency_of_proposal_s": 1.546,
+    "predicted_latency_of_action_s": 0.676,
+    "q_U_before_decision": 0.923,
+    "reservation": {
+      "window_steps": 10,
+      "server": 1,
+      "lower_class_messages_server_closed_to": 4,
+      "lower_class_messages_redirected_from_it": 0
+    },
+    "reserved_for_urgent": true
+  },
+  "selection_rule": "Urgent message present in both runs at the same shift and step (same patient and HSS), delivered late (timeout) by NG-SAC-M on a server and on time under SGDS; NG-SAC-M proposes the same server in both runs and SGDS sends the message to a server (not the local fallback), so the slide compares one decision; then the top 10 % of HSS among these and the largest latency difference (NG-SAC-M - SGDS); ties -> earliest shift and step.",
+  "notes": "server_load_tasks = tasks sent to that server in the last 10 steps (n_j, configs/sev.yaml load_window), seen just before this message; time_in_shift on the fig7 axis (500 steps = 8 h).",
+  "source": "NG-SAC-M training seed 0 (frozen), alone and with SGDS-final, test2; replay of the fig7 trace (experiments.make_talk_media)",
+  "slide_sentences": [
+    "At 07:04 into a mass casualty shift, patient 16 sends an Urgent message: heart rate 121 bpm, SpO2 87 %, systolic pressure 160 mmHg (severity score 0.94).",
+    "NG-SAC-M sends it to server 4, the second slowest of the five edge servers (2 tasks in the last 10 minutes, capacity 10).",
+    "It arrives after 1.35 s, past the 0.7 s clinical deadline.",
+    "In the same shift at the same minute, NG-SAC-M proposes server 4 again; SGDS predicts 1.55 s there and moves the message to server 1, the fastest of the five edge servers, where it arrives in 0.68 s, on time.",
+    "SGDS had kept server 1 free for Urgent messages: in the 10 minutes before, it closed it to 4 lower-priority messages."
+  ],
+  "candidates": {
+    "paired_messages": 15000,
+    "same_message_in_both_runs": 14061,
+    "urgent_late_vs_on_time": 1608,
+    "same_proposal_and_sgds_on_a_server": 347,
+    "top10pct_hss": 35
+  }
+}

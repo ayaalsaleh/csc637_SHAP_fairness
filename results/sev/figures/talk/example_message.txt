@@ -1,0 +1,5 @@
+At 07:04 into a mass casualty shift, patient 16 sends an Urgent message: heart rate 121 bpm, SpO2 87 %, systolic pressure 160 mmHg (severity score 0.94).
+NG-SAC-M sends it to server 4, the second slowest of the five edge servers (2 tasks in the last 10 minutes, capacity 10).
+It arrives after 1.35 s, past the 0.7 s clinical deadline.
+In the same shift at the same minute, NG-SAC-M proposes server 4 again; SGDS predicts 1.55 s there and moves the message to server 1, the fastest of the five edge servers, where it arrives in 0.68 s, on time.
+SGDS had kept server 1 free for Urgent messages: in the 10 minutes before, it closed it to 4 lower-priority messages.
