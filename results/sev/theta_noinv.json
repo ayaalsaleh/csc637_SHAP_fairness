@@ -159,12 +159,11 @@
     }
   },
   "noinv": true,
-  "decision": "D17",
-  "rule": "D17: theta_k = NG-SAC-M Informative on-time rate D_I per scenario (per run, mean over runs per seed, then mean over seeds 0-2), validation split, the same for all three classes (no class served worse than the benchmark's best-served class); primary CTFI for the test2 comparison",
+  "rule": "theta_k = NG-SAC-M Informative on-time rate D_I per scenario (per run, mean over runs per seed, then mean over seeds 0-2), validation split, the same for all three classes (no class served worse than the best-served class)",
   "frozen": false,
   "setting": "sev",
   "date": "2026-11-16",
   "git_commit": "53b2388",
   "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
-  "use": "primary CTFI for the test2 comparison (experiments.analyze --split test2); frozen theta.json and theta_parity.json are sensitivity sets there"
+  "use": "primary targets for CTFI and for the SGDS shield"
 }

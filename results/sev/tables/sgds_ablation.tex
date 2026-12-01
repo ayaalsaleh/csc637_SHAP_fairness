@@ -1,0 +1,18 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{SGDS ablation on test2 (base NG-SAC-M seeds 0-4; mean over scenarios, mean $\pm$ std over seeds; best in bold). Energy/latency ratios vs NG-SAC-M: mean over scenarios / worst scenario. Override = share of messages where the shield replaced the base action. $p$: Holm-adjusted Welch $p$ of SGDS vs the variant on seed means (sgds/final\_tests.csv, family c, overall).}
+\label{tab:sgds_ablation}
+\begin{tabular}{lccccccccc}
+\toprule
+Variant & CTFI & $D_U$ & MDR & $E/E_0$ mean / max & $L/L_0$ mean / max & Override & $p$ CTFI & $p$ $D_U$ \\
+\midrule
+SGDS & \textbf{0.970 $\pm$ 0.001} & \textbf{0.800 $\pm$ 0.001} & 0.829 $\pm$ 0.001 & 1.003 / 1.061 & 0.992 / 1.047 & 0.692 & -- & -- \\
+SHAP weights shuffled & 0.939 $\pm$ 0.002 & 0.775 $\pm$ 0.002 & 0.793 $\pm$ 0.001 & 1.055 / 1.083 & 1.010 / 1.068 & 0.718 & \textbf{$<$0.001} & \textbf{$<$0.001} \\
+Server speed instead of SHAP & 0.919 $\pm$ 0.010 & 0.759 $\pm$ 0.009 & 0.774 $\pm$ 0.004 & 1.077 / 1.092 & 1.053 / 1.096 & 0.604 & \textbf{$<$0.001} & \textbf{0.002} \\
+Reservation only (no SHAP cost) & 0.911 $\pm$ 0.004 & 0.752 $\pm$ 0.003 & 0.765 $\pm$ 0.003 & 1.039 / 1.102 & 0.966 / 1.022 & 0.495 & \textbf{$<$0.001} & \textbf{$<$0.001} \\
+No reservation (deadline check only) & 0.793 $\pm$ 0.013 & 0.660 $\pm$ 0.010 & \textbf{0.831 $\pm$ 0.007} & 1.049 / 1.100 & 0.920 / 0.926 & 0.277 & \textbf{$<$0.001} & \textbf{$<$0.001} \\
+All servers weighted equally & 0.761 $\pm$ 0.025 & 0.636 $\pm$ 0.019 & 0.744 $\pm$ 0.007 & 1.113 / 1.125 & 0.958 / 0.968 & 0.133 & \textbf{$<$0.001} & \textbf{$<$0.001} \\
+\bottomrule
+\end{tabular}
+\end{table*}

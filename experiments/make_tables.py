@@ -1,32 +1,89 @@
-"""Paper tables as LaTeX (booktabs) from saved result files only (Step 4/5; ours).
+"""Tables as LaTeX (booktabs), from saved result files only.
 
   python -m experiments.make_tables
-Writes results/sev/figures/supplementary/tables/:
+Writes results/sev/tables/:
+  sgds_ablation.tex             SGDS variants (paper Table IV): CTFI, D_U, MDR, energy/latency ratios, override
+                                rate, Holm p vs SGDS
+  settings.tex                  settings and hyperparameters with their sources (paper Table II)
   main_results.tex              mean +- std over training seeds, test2, mean over scenarios; best in bold
-  main_results_by_scenario.tex  D_U and CTFI (noinv) per scenario
-  tests.tex                     Welch t-tests on seed means (D5) vs NG-SAC-M and vs the static penalty,
+  main_results_by_scenario.tex  D_U and CTFI per scenario
+  tests.tex                     Welch t-tests on seed means vs NG-SAC-M and vs the static penalty,
                                 Holm-Bonferroni over the 4 scenarios + overall per (method, reference, metric),
                                 as experiments/sgds_stats.py
-  sgds_ablation.tex             SGDS variants: CTFI, D_U, MDR, energy/latency ratios, override rate, Holm p vs final
-  settings.tex                  settings and hyperparameters with their sources
-  tables_index.json             file, data source, caption (human-readable: results/sev/figures/README.md)
-Inputs: results/sev/sgds/seed_level_test2_r30_*.csv, sgds/final_tests.csv, sgds/shield_stats_test2_r30_*.csv,
-sgds/chosen.json, configs/sev.yaml, results/sev/latency_calibration.json, results/sev/beta_*.json.
-Booktabs needs \\usepackage{booktabs} in the paper.
+  tables_index.json             file, data source, caption
+Inputs: results/sev/sgds/seed_level_test2_r30_{final,compare}.csv, sgds/final_tests.csv,
+sgds/shield_stats_test2_r30_final.csv, sgds/chosen.json, configs/sev.yaml, results/sev/latency_calibration.json,
+results/sev/beta_*.json. Booktabs needs \\usepackage{booktabs} in the paper.
 """
 import argparse
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
 
-from experiments.analyze import holm, welch
-from experiments.plot_supplementary_figures import ABL, MAIN, ROOT, SCEN, Missing, Paths, agg, label, nseeds, seed_table
+from experiments.stats import holm, welch
 
-ALSO = ["v1_act_b0.2", "v2_act_b0.2"]          # reward ablations (D15) in the main table, below a rule
+ROOT = Path(__file__).resolve().parents[1]
+SCEN = ["Normal", "FluOutbreak", "COVIDWave", "MassCasualty"]
+TAGS = ("final", "compare")                # seed-level files; a duplicated method keeps the first tag
+MAIN = ["NG-SAC-M", "priority_rule", "static_penalty_b0.2", "ours_act_b0.2", "SGDS-final"]
+ABL = ["SGDS-final", "SGDS-random", "SGDS-speed", "SGDS-minimal", "SGDS-rescue", "SGDS-uniform"]
+LABEL = {"NG-SAC-M": "NG-SAC-M", "priority_rule": "Priority rule", "static_penalty_b0.2": "Static penalty",
+         "ours_act_b0.2": "SHAP reward", "SGDS-final": "SGDS",
+         "SGDS-random": "SHAP weights shuffled", "SGDS-speed": "Server speed instead of SHAP",
+         "SGDS-minimal": "Reservation only (no SHAP cost)", "SGDS-rescue": "No reservation (deadline check only)",
+         "SGDS-uniform": "All servers weighted equally"}
 HIGHER = {"D_I", "D_A", "D_U", "MDR", "CTFI_noinv", "CTFI_frozen", "CTFI_parity"}   # higher is better
 TEST_METRICS = [("D_U", "$D_U$"), ("CTFI_noinv", "CTFI"), ("energy", "Energy"), ("latency", "Latency")]
+
+
+class Missing(Exception):
+    """Raised by a table function when its input files are missing; the table is skipped."""
+
+
+class Paths:
+    """Input folder (results/sev by default) and output folder (results/sev/tables)."""
+
+    def __init__(self, sev=None, out=None):
+        self.sev = Path(sev) if sev else ROOT / "results" / "sev"
+        self.sg = self.sev / "sgds"
+        self.out = Path(out) if out else self.sev / "tables"
+
+
+def label(m):
+    return LABEL.get(m, m)
+
+
+def seed_table(p, tags=TAGS):
+    """Seed-level test2 metrics of every method (one row per method, seed, scenario), from
+    sgds/seed_level_test2_r30_<tag>.csv; duplicates keep the first tag (as sgds_stats). Adds scenario
+    'all' = mean over the 4 scenarios per method and seed, and ratios vs NG-SAC-M."""
+    fs = [p.sg / f"seed_level_test2_r30_{t}.csv" for t in tags]
+    fs = [f for f in fs if f.exists()]
+    if not fs:
+        raise Missing("missing sgds/seed_level_test2_r30_*.csv")
+    sm = pd.concat([pd.read_csv(f) for f in fs], ignore_index=True)
+    sm = sm.drop_duplicates(["method", "seed", "scenario"])
+    allrow = sm.groupby(["method", "seed"]).mean(numeric_only=True).reset_index()
+    allrow["scenario"] = "all"
+    sm = pd.concat([sm, allrow], ignore_index=True)
+    base = sm[sm["method"] == "NG-SAC-M"].groupby("scenario")[["energy", "latency", "guard_device",
+                                                               "guard_patient"]].mean()
+    for c in ("energy", "latency", "guard_device", "guard_patient"):
+        sm[f"{c}_ratio"] = sm[c] / sm["scenario"].map(base[c]) if len(base) else np.nan
+    return sm
+
+
+def agg(sm, m, metric, sc="all"):
+    """(mean, std over seeds, n seeds) of one method, metric and scenario; NaN if absent."""
+    v = sm[(sm["method"] == m) & (sm["scenario"] == sc)][metric].dropna()
+    return (v.mean() if len(v) else np.nan, v.std(ddof=1) if len(v) > 1 else np.nan, len(v))
+
+
+def nseeds(sm, m):
+    return sm[sm["method"] == m]["seed"].nunique()
 
 
 def tex(s):
@@ -72,17 +129,15 @@ def best(vals, metric):
 
 # ---------------------------------------------------------------- tables
 def t_main(p, sm):
-    ms = [m for m in MAIN + ALSO if m in set(sm["method"])]
+    ms = [m for m in MAIN if m in set(sm["method"])]
     if len(ms) < 2:
         raise Missing("fewer than 2 main methods")
     cols = [("D_I", "$D_I$"), ("D_A", "$D_A$"), ("D_U", "$D_U$"), ("MDR", "MDR"), ("CTFI_noinv", "CTFI"),
             ("inversions", "Inv."), ("energy_ratio", "$E/E_0$"), ("latency_ratio", "$L/L_0$")]
     cell = {c: [agg(sm, m, c) for m in ms] for c, _ in cols}
-    bi = {c: best([x[0] for x in cell[c][:len([m for m in ms if m in MAIN])]], c) for c, _ in cols}
+    bi = {c: best([x[0] for x in cell[c]], c) for c, _ in cols}
     rows = []
     for i, m in enumerate(ms):
-        if m == ALSO[0] and i > 0:
-            rows.append("\\midrule")
         rows.append(" & ".join([f"{tex(label(m))} ({nseeds(sm, m)})"] +
                                [fmt(*cell[c][i][:2], nd=2 if c == "inversions" else 3, bold=(i == bi[c]))
                                 for c, _ in cols]))
@@ -90,30 +145,26 @@ def t_main(p, sm):
                "Main results on test2 (seeds 200-229, 30 runs per training seed), mean over the four scenarios; "
                "mean $\\pm$ std over training seeds; best of the main methods in bold (higher is better for "
                "$D_k$, MDR, CTFI; lower for inversions and the energy/latency ratios vs NG-SAC-M).",
-               "tab:main", note="CTFI under the noinv targets (D17, primary). Priority rule: deterministic, 1 seed. "
-               "v1\\_act/v2\\_act: reward ablations of ours\\_act.")
+               "tab:main", note="CTFI under the no-inversion targets. Priority rule: deterministic, 1 seed.")
     rows = []
     cs = [(sc, c) for sc in SCEN for c in ("D_U", "CTFI_noinv")]
     cell = {k: [agg(sm, m, k[1], k[0]) for m in ms] for k in cs}
-    nmain = len([m for m in ms if m in MAIN])
-    bi = {k: best([x[0] for x in cell[k][:nmain]], k[1]) for k in cs}
+    bi = {k: best([x[0] for x in cell[k]], k[1]) for k in cs}
     for i, m in enumerate(ms):
-        if m == ALSO[0] and i > 0:
-            rows.append("\\midrule")
         rows.append(" & ".join([tex(label(m))] + [fmt(*cell[k][i][:2], bold=(i == bi[k])) for k in cs]))
     head = (" & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{sc}}}" for sc in SCEN) + " \\\\\n"
             + " ".join(f"\\cmidrule(lr){{{2 + 2 * j}-{3 + 2 * j}}}" for j in range(4)) + "\nMethod & "
             + " & ".join(["$D_U$ & CTFI"] * 4))
-    s2 = table("l" + "c" * 8, head, rows, "Urgent on-time rate and CTFI (noinv) per scenario on test2; mean $\\pm$ "
-               "std over training seeds; best of the main methods in bold.", "tab:main_sc", size="\\scriptsize")
+    s2 = table("l" + "c" * 8, head, rows, "Urgent on-time rate and CTFI (no-inversion targets) per scenario on test2; "
+               "mean $\\pm$ std over training seeds; best in bold.", "tab:main_sc", size="\\scriptsize")
     return {"main_results.tex": (s1, "sgds/seed_level_test2_r30_*.csv",
                                  "Main results, mean over scenarios, mean +- std over seeds, best in bold"),
             "main_results_by_scenario.tex": (s2, "sgds/seed_level_test2_r30_*.csv",
-                                             "D_U and CTFI (noinv) per scenario")}
+                                             "D_U and CTFI per scenario")}
 
 
 def test_rows(sm, methods, refs):
-    """Welch t-test on seed means + Holm over the 4 scenarios and 'all' per (method, ref, metric) (D5)."""
+    """Welch t-test on seed means + Holm over the 4 scenarios and 'all' per (method, ref, metric)."""
     rows = []
     for m in methods:
         for ref in refs:
@@ -131,7 +182,7 @@ def test_rows(sm, methods, refs):
 
 
 def t_tests(p, sm):
-    ms = [m for m in MAIN + ALSO if m in set(sm["method"]) and m != "NG-SAC-M" and nseeds(sm, m) >= 2]
+    ms = [m for m in MAIN if m in set(sm["method"]) and m != "NG-SAC-M" and nseeds(sm, m) >= 2]
     refs = ["NG-SAC-M", "static_penalty_b0.2"]
     d = test_rows(sm, ms, refs)
     if d.empty:
@@ -155,7 +206,7 @@ def t_tests(p, sm):
               size="\\scriptsize",
               note="Welch needs $\\geq$2 seeds per side: the priority rule (1 seed, deterministic) is not tested. The SGDS vs "
               "NG-SAC-M rows match sgds/final\\_tests.csv (family a, p\\_seed\\_holm).")
-    return {"tests.tex": (s, "sgds/seed_level_test2_r30_*.csv (Welch + Holm via experiments.analyze)",
+    return {"tests.tex": (s, "sgds/seed_level_test2_r30_*.csv (Welch + Holm, experiments.stats)",
                           "Welch + Holm p-values vs NG-SAC-M and vs static penalty")}
 
 
@@ -194,7 +245,7 @@ def t_ablation(p, sm):
               "$p$ CTFI & $p$ $D_U$", rows,
               "SGDS ablation on test2 (base NG-SAC-M seeds 0-4; mean over scenarios, mean $\\pm$ std over seeds; best "
               "in bold). Energy/latency ratios vs NG-SAC-M: mean over scenarios / worst scenario. Override = share of "
-              "messages where the shield replaced the base action. $p$: Holm-adjusted Welch $p$ of final vs the "
+              "messages where the shield replaced the base action. $p$: Holm-adjusted Welch $p$ of SGDS vs the "
               "variant on seed means (sgds/final\\_tests.csv, family c, overall).", "tab:sgds_ablation",
               size="\\scriptsize")
     return {"sgds_ablation.tex": (s, "sgds/seed_level_test2_r30_final.csv, sgds/final_tests.csv, "
@@ -221,37 +272,37 @@ def t_settings(p, sm=None):
         ("Environment", "Shift length $T$ (steps of 1 min)", cfg["shift"]["T"], "[9] Sec. 5.2"),
         ("", "Deadline $\\tau_{max}$ (s)", cfg["shift"]["tau_max"], "[9] Sec. 6.4"),
         ("", "Patients / staff devices / edge servers", f"{cfg['patients']['P']} / {cfg['devices']['N']} / "
-                                                         f"{len(cfg['servers']['latency_factor'])}", "plan / [9] Table 5"),
+                                                         f"{len(cfg['servers']['latency_factor'])}", "ours / [9] Table 5"),
         ("", "Server latency factors $\\lambda_j$", ", ".join(map(str, cfg["servers"]["latency_factor"])), "[9] Sec. 3.4"),
         ("", "Server capacities $c_j$", ", ".join(map(str, cfg["servers"]["capacity"])), "[9] Table 5"),
         ("", "Energy local / server (mJ)", f"{cfg['energy']['e_loc']} / {cfg['energy']['e_server']}", "[9] Table 5"),
         ("", "$l_{loc}$, $l_{off}$ (s), severity $a$", ", ".join(num(cal.get(k, "--")) for k in
-                                                              ("l_loc", "l_off", "severity_a")), "calibrated (D2, D10)"),
+                                                              ("l_loc", "l_off", "severity_a")), "fitted to [9]"),
         ("NG-SAC-M", "Actor / critics / migration net", f"{'-'.join(map(str, ng['actor_hidden']))} / "
                                                         f"2$\\times${'-'.join(map(str, ng['critic_hidden']))} / "
-                                                        f"{'-'.join(map(str, ng['mig_hidden']))}", "[9] Sec. 4.4 (D6)"),
+                                                        f"{'-'.join(map(str, ng['mig_hidden']))}", "[9] Sec. 4.4; critics ours"),
         ("", "Learning rate, batch, buffer", f"{ng['lr']}, {ng['batch']}, {ng['buffer']}", "[9] Table 5"),
         ("", "$\\gamma$, $\\tau$, $\\alpha$", f"{ng['gamma']}, {ng['tau']}, {ng['alpha']}", "[9] Table 5"),
         ("", "Nash $\\lambda$, shaping weight", f"{ng['nash_lambda']}, {ng['shaping_w']}", "[9] Eqs. 8-9"),
-        ("", "Training episodes (scenario cycle)", ng["episodes"], "[9] Sec. 5.2 (D3)"),
+        ("", "Training episodes (scenario cycle)", ng["episodes"], "[9] Sec. 5.2"),
         ("Corrections", "Static penalty weights $w_k$ (I/A/U)", ", ".join(map(str, cfg["static_penalty"]["weights"].values())),
-         "plan 13.2 (D4)"),
-        ("", "$\\beta$ static penalty / ours\\_act (validation)", f"{beta('static_penalty')} / {beta('ours_act')}",
-         "select\\_beta (plan 13)"),
-        ("", "$q_k$ window (messages per class)", cfg["act_reward"]["window"], "plan Sec. 3"),
-        ("SGDS", "Reservation threshold $\\rho_{min}$", ch.get("rho_min", sg.get("rho_min", "--")), "validation grid (D20)"),
+         "ours"),
+        ("", "$\\beta$ static penalty / SHAP reward", f"{beta('static_penalty')} / {beta('ours_act')}",
+         "validation"),
+        ("", "$q_k$ window (messages per class)", cfg["act_reward"]["window"], "ours"),
+        ("SGDS", "Reservation threshold $\\rho_{min}$", ch.get("rho_min", sg.get("rho_min", "--")), "validation grid"),
         ("", "Energy / latency budget", f"{ch.get('e_budget', sg.get('e_budget', '--'))} / "
-                                        f"{ch.get('l_budget', sg.get('l_budget', '--'))}", "validation grid (D20)"),
+                                        f"{ch.get('l_budget', sg.get('l_budget', '--'))}", "validation grid"),
         ("", "Safety margin (s), window, min.\\ count", f"{sg.get('margin', '--')}, {sg.get('window', '--')}, "
-                                                        f"{sg.get('min_count', '--')}", "fixed (D20)"),
-        ("", "Targets of $q_k$", sg.get("trigger", "--"), "D17"),
-        ("Evaluation", "Training seeds / eval runs", "0-4 (v2\\_act: 0-2) / 30 per seed (test2: 200-229)", "plan Sec. 3, D15"),
-        ("", "Validation seeds", "100-109", "plan Sec. 3"),
+                                                        f"{sg.get('min_count', '--')}", "fixed"),
+        ("", "Targets of $q_k$", "no-inversion", "fixed"),
+        ("Evaluation", "Training seeds / test runs", "0-4 / 30 per seed (test2: 200-229)", "ours"),
+        ("", "Validation seeds", "100-109", "ours"),
     ]
     body = [" & ".join([g, d, tex(v) if "$" not in str(v) and "\\" not in str(v) else str(v), s])
             for g, d, v, s in rows]
     s = table("llll", "Group & Setting & Value & Source", body,
-              "Simulation settings and hyperparameters (main setting, configs/sev.yaml) with their sources.",
+              "Simulation settings and hyperparameters (configs/sev.yaml) with their sources.",
               "tab:settings", size="\\scriptsize", wide=False)
     return {"settings.tex": (s, "configs/sev.yaml, latency_calibration.json, sgds/chosen.json, beta_*.json",
                              "Settings and hyperparameters with sources")}
@@ -263,10 +314,10 @@ TABLES = [t_main, t_tests, t_ablation, t_settings]
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--sev", help="results folder (default results/sev)")
-    ap.add_argument("--out", help="output folder (default <sev>/figures/supplementary/tables)")
+    ap.add_argument("--out", help="output folder (default <sev>/tables)")
     args = ap.parse_args(argv)
-    p = Paths(args.sev, None)
-    out = p.out / "tables" if not args.out else __import__("pathlib").Path(args.out)
+    p = Paths(args.sev, args.out)
+    out = p.out
     out.mkdir(parents=True, exist_ok=True)
     try:
         sm = seed_table(p)

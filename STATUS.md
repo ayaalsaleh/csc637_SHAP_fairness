@@ -1,1 +1,0 @@
-- 2026-12-01: added fig2_shap_gap_compact (8-row SHAP-gap heatmap for the paper, 251.7 x 122.9 pt PDF; largest hidden gap 0.066 < 0.07).

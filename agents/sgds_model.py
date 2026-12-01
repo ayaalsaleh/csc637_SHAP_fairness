@@ -1,18 +1,16 @@
-"""SGDS completion-time and energy model (D20), fitted on pi_0's (NG-SAC-M) validation logs.
+"""SGDS completion-time and energy model, fitted on NG-SAC-M's validation logs.
 
-Moved from shap_shield/model.py (refactor, Nov 18); the fit, the regressors and the outputs are unchanged.
-
-Why (ours): the shield (agents/sgds.py) needs L_hat(s, a) = predicted latency of every action a for the
-CURRENT message, from the 16 observed features only (no access to the simulator). It is fitted by least
-squares on the logged (state, action, latency) tuples of NG-SAC-M seeds 0-2, validation split (seeds
-100-109), the same data Step B used. The regressors follow the functional form of [9] Eq. 5 (latency
-proportional to complexity x (1 + 0.2 n_j)) so the fit is small and interpretable:
+The shield (agents/sgds.py) needs L_hat(s, a), the predicted latency of every action a for the current
+message, from the 16 observed features only (no access to the simulator). It is fitted by least squares on
+the logged (state, action, latency) tuples of NG-SAC-M seeds 0-2, validation split (seeds 100-109), the
+same data the SHAP analysis used. The regressors follow the form of [9] Eq. 5 (latency proportional to
+complexity x (1 + 0.2 n_j)), so the fit is small and interpretable:
 
   server j : L = b0 + b1 f_c + b2 n_j + b3 f_c n_j + b4 clip_j + b5 clip_j f_c + b6 mig
              f_c = msg_complexity feature, n_j = load_s<j> x capacity_j ([9] Table 5), clip_j = 1 when
              load_s<j> = 1 (n_j >= capacity: the observation is saturated, queueing adds an unknown delay)
   local    : L = sum_p (b_p f_c h^p + d_p h^p) / cpu, p = 0..2, + b6 mig
-             (h = msg_hss, cpu = host_cpu; local latency ~ base complexity / cpu, [9] Eq. 5 local term)
+             (h = msg_hss, cpu = host_cpu; local latency ~ base complexity / cpu)
   energy   : server j E = e0 + e1 n_j + e2 mig ; local E = mean logged local energy (+ mig)
 
 Saturated (clip) states get an extra safety margin = 1 residual std of the clipped rows.
@@ -38,8 +36,8 @@ def server_X(fc, n, clip, mig):
 
 
 def local_X(fc, h, cpu, mig):
-    """Local regressors ([9] Eq. 5 local term, complexity / cpu), with a quadratic in msg_hss (ours: the
-    observed msg_complexity is the offloaded, severity-scaled c (D10), so local c is recovered via HSS)."""
+    """Local regressors (complexity / cpu), with a quadratic in msg_hss: the observed msg_complexity is
+    the offloaded, severity-scaled c, so the local complexity is recovered via HSS."""
     cols = []
     for p in range(3):
         cols += [fc * h ** p / cpu, h ** p / cpu]
@@ -55,7 +53,7 @@ def _lstsq(X, y):
 
 
 def load_pi0_logs(logdir, seeds=(0, 1, 2)):
-    """Delivered messages of NG-SAC-M's validation logs (D20; latency of undelivered messages is not observed)."""
+    """Delivered messages of NG-SAC-M's validation logs (the latency of undelivered messages is not observed)."""
     dfs = []
     for s in seeds:
         for sc in SCENARIOS:
@@ -68,7 +66,7 @@ def load_pi0_logs(logdir, seeds=(0, 1, 2)):
 
 
 def fit(cfg, logdir, out_path, seeds=(0, 1, 2)):
-    """Fit the completion-time and energy model (module docstring; D20) and write it to out_path."""
+    """Fit the completion-time and energy model (module docstring) and write it to out_path."""
     cap = np.array(cfg["servers"]["capacity"], float)
     df = load_pi0_logs(logdir, seeds)
     fc, h = df["s_msg_complexity"].values, df["s_msg_hss"].values
@@ -107,9 +105,8 @@ def fit(cfg, logdir, out_path, seeds=(0, 1, 2)):
 
 
 def refs(logdir, out_path, seeds=(0, 1, 2)):
-    """E_ref, L_ref per scenario for the hard budgets (shield step 4, D20): NG-SAC-M validation logs, mean over
-    seeds of each seed's mean energy per message / mean latency of delivered messages (the E_ref rule of
-    shap_selection_act.json, D16; L_ref the same rule for latency)."""
+    """E_ref, L_ref per scenario for the budgets (shield step 4): NG-SAC-M validation logs, mean over seeds of
+    each seed's mean energy per message / mean latency of delivered messages."""
     out = {"source": f"NG-SAC-M seeds {list(seeds)}, validation logs", "E_ref": {}, "L_ref": {}}
     for sc in SCENARIOS:
         e, l = [], []
@@ -125,7 +122,7 @@ def refs(logdir, out_path, seeds=(0, 1, 2)):
 
 
 def true_latency(df, cfg):
-    """Counterfactual check (ours): the env's latency of ALL 6 actions for logged messages, from the logged
+    """Counterfactual check: the env's latency of ALL 6 actions for logged messages, from the logged
     state with the env's own formulas (env/servers.py latency, [9] Eq. 5; env/hospital_env.py local term),
     plus the logged migration delay (logged latency - formula latency of the logged action). [n_msgs, 6]."""
     lam = np.array(cfg["servers"]["latency_factor"], float)
@@ -144,7 +141,7 @@ def true_latency(df, cfg):
 
 
 def check(cm, df, cfg, margin=0.02):
-    """Out-of-sample accuracy of the completion-time model on ALL 6 actions (ours, D20 diagnostic): on-time vs
+    """Out-of-sample accuracy of the completion-time model on all 6 actions: on-time vs
     late agreement, and the share of predicted-ok actions that are really late (unsafe)."""
     df = df[df["delivered"]]
     obs = df[[f"s_{f}" for f in FEATURES]].values
@@ -161,7 +158,7 @@ def check(cm, df, cfg, margin=0.02):
 
 
 class CompletionModel:
-    """Predicts latency and energy of all 6 actions from one observation (16 features; D20, [9] Eq. 5 form)."""
+    """Predicts latency and energy of all 6 actions from one observation (16 features, [9] Eq. 5 form)."""
 
     def __init__(self, model, cfg):
         self.m = model

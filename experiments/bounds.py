@@ -1,8 +1,8 @@
-"""Diagnostic upper bounds on Urgent on-time delivery, test2 split (ours, Nov 16; diagnostic only).
+"""Diagnostic upper bounds on Urgent on-time delivery, test2 split (diagnostic only).
 
 Nothing here is a method: no bound is used for theta, kappa, beta or a test. env/ and fairness/ are
 not changed; the shift model below re-implements the env's latency and energy formulas
-(env/hospital_env.py step(), env/servers.py; [9] Eqs. 3, 5, Table 5, D9, D10 offload scope) and
+(env/hospital_env.py step(), env/servers.py; [9] Eqs. 3, 5, Table 5) and
 checks itself by replaying the reference actions and comparing with the logged latency, on_time
 and energy ("replay_mismatch" in bounds.json).
 
@@ -11,7 +11,7 @@ REFERENCE run (default NG-SAC-M seed 0, its <ref>_<scenario>_test2.parquet logs)
 complexity, host device (cpu), migrations and their delay/energy, dead and low-connectivity steps.
 These are held fixed; only the 6-way action per message is optimised. In the real env the actions
 also change device storage, hence later migrations and the random stream, so the bounds are exact
-for this fixed trajectory and approximate for the env (ours: the only way to define one shift).
+for this fixed trajectory and approximate for the env.
 
 Parts (--parts):
   quick  (b) share of messages of each class that are on time if sent to an EMPTY server (load 0)
@@ -44,9 +44,9 @@ MILP (per shift, T steps, servers j = 1..5, load window W = 10):
         z >= 0; sum (const_ta x[t,a]) + 0.2 e_server sum z <= 1.10 E_ref(shift).
 
 Run (after the reference test2 logs exist):
-  python -m experiments.evaluate --config configs/sev.yaml --run results/sev/runs/ngsac_m_seed0 --split test2
-  python -m experiments.bounds --config configs/sev.yaml --parts quick ref efr efenv
-  python -m experiments.bounds --config configs/sev.yaml --parts milp --shifts 10 --resume
+  python -m experiments.evaluate --run results/sev/runs/ngsac_m_seed0 --split test2
+  python -m experiments.bounds --parts quick ref efr efenv
+  python -m experiments.bounds --parts milp --shifts 10 --resume
 Outputs in <results>/bounds/: bounds_shifts.csv (one row per part, scenario, shift; appended, so
 --resume skips finished shifts), bounds_summary.csv (mean per part and scenario), bounds.json.
 """
@@ -83,7 +83,7 @@ class Shift:
         self.k, self.W, self.S = sv["congestion"], int(sv["load_window"]), len(sv["latency_factor"])
         self.l_loc, self.l_off, self.tau = lat["l_loc"], lat["l_off"], cfg["shift"]["tau_max"]
         self.e_loc, self.e_srv = cfg["energy"]["e_loc"], cfg["energy"]["e_server"]
-        self.bypass = not cfg["devices"].get("dead_device_drops_offloaded", True)   # D9
+        self.bypass = not cfg["devices"].get("dead_device_drops_offloaded", True)
         self.T = len(df)
         self.cls = df["class"].to_numpy()
         self.c, self.c_loc = df["complexity"].to_numpy(float), df["complexity_local"].to_numpy(float)
@@ -196,7 +196,7 @@ class Shift:
         return np.array(acts)
 
     def urgent_first(self):
-        """Feasible candidate for milp_e110 (ours): every message takes the cheapest option in energy
+        """Feasible candidate for milp_e110: every message takes the cheapest option in energy
         (env energy formulas); an Urgent message the cheapest among its on-time options, if any."""
         hist, load, acts = deque(maxlen=self.W), np.zeros(self.S), []
         for t in range(self.T):

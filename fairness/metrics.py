@@ -1,8 +1,8 @@
 """Fairness and QoE metrics, computed from the per-message logs only.
 
 D_k   : on-time delivery rate of class k           (paper Eq. 5)
-q_k   : min(D_k / theta_k, 1)                      (paper Eq. 6)
-CTFI  : Jain(q) * min_k q_k                        (paper Eq. 7)
+q_k   : min(D_k / theta_k, 1)                      (paper Eq. 7)
+CTFI  : Jain(q) * min_k q_k                        (paper Eq. 8)
 Also: overall MDR, Urgent MDR (as in [9] Table 13), mean latency of
 delivered messages, mean energy, offload share, priority inversions,
 and Jain's index of server load (NG-SAC-M's own fairness, [9] Eq. 15).

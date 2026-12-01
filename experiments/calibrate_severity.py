@@ -1,9 +1,9 @@
-"""Step 2g: joint calibration of severity_a, l_loc and l_off for the sev setting (D10, D2).
+"""Joint calibration of the severity factor a and the base latencies l_loc and l_off.
 
-Why (ours, Nov 12): in the base env, NG-SAC-M is class-blind
-(D_I = D_A = D_U, about 0.80), while [9] reports MDR 72.8 % but Urgent MDR 39.7 %
-(Table 13). [9] does not say why. As for latency (D2), we calibrate to the published
-result: message complexity grows with severity, c = U(0.5, 1.5) x (1 + a x HSS) (D10).
+[9] reports an overall MDR of 72.8 % for NG-SAC-M but an Urgent MDR of only 39.7 % (Table 13), without
+saying why; with a severity-independent complexity, NG-SAC-M serves all classes alike. We therefore
+calibrate to the published results: the complexity of offloaded processing grows with severity,
+c = U(0.5, 1.5) x (1 + a x HSS) (paper Section III), and local processing uses the base complexity.
 
 Three numbers fitted to three [9] targets (Normal scenario, calibration seeds 1000-1009):
   l_loc : No Offloading mean latency = 0.834 s                      [9] Table 6
@@ -12,27 +12,21 @@ Three numbers fitted to three [9] targets (Normal scenario, calibration seeds 10
 [9] reports only overall MDR and Urgent MDR, so Alert and Informative are outputs of
 our model, never fit targets. Everything else below is a reported check.
 
-Method (ours). In the "random" handling mode (no migration) latency is exactly linear in
+Method. In the "random" handling mode (no migration) latency is exactly linear in
 l_loc (local: l_loc c / cpu) and in l_off (offloaded: l_off c lambda_j (1 + 0.2 n_j) plus
 queueing, also proportional to l_off), and server loads and delivery do not depend on
 latency. So for a given a, one run of each policy with l_loc = l_off = 1 gives every
 message's latency for any (l_loc, l_off). For each a we then solve l_loc and l_off
 exactly (the two latency targets) and compute the proxy's Urgent on-time rate; a is
-found by root-finding (brentq) on that rate. This is an alternating fit with the two
-inner fits solved in closed form. The result is then checked with
-ordinary runs at the fitted values; if any of the three targets is off by more than
-0.005 the script says which and stops without saving.
-Rates here are pooled over the messages of the 10 calibration shifts (ours: smoother than
-per-run means for a root-finder; the summaries of run_baselines use per-run means).
+found by root-finding (brentq) on that rate. The result is then checked with ordinary
+runs at the fitted values; if any of the three targets is off by more than 0.005 the
+script says which and stops without saving. Rates here are pooled over the messages of
+the 10 calibration shifts (smoother than per-run means for a root-finder).
 
-Output: results/sev/latency_calibration.json (load_config(configs/sev.yaml) applies a,
-l_loc and l_off from it). Never writes the base results/latency_calibration.json.
+Output: results/sev/latency_calibration.json (load_config applies a, l_loc and l_off from it;
+the severity scope is saved too and load_config refuses a mismatch).
 
-Step 2h: the same fit is run for configs/sev_offload.yaml (patients.severity_scope = offload:
-the factor scales offloaded complexity only, so No Offloading's latency and l_loc no longer
-depend on a). The scope is saved in the JSON; load_config refuses a mismatch.
-
-Run:  python -m experiments.calibrate_severity --config configs/sev.yaml      (about 1-2 min)
+Run:  python -m experiments.calibrate_severity      (about 1-2 min)
 """
 import argparse
 import copy
@@ -48,9 +42,9 @@ from experiments.runner import SCENARIOS, evaluate
 TARGET_NO_OFFLOAD = 0.834   # [9] Table 6, No Offloading latency (s)
 TARGET_NGSAC = 0.62         # [9] Table 6, NG-SAC-M latency (s)
 TARGET_URGENT = 0.397       # [9] Table 13, NG-SAC-M Urgent MDR, 8-hour shift
-TOL = 0.005                 # ours: all three targets within about 0.005
-CAL_SEEDS = tuple(range(1000, 1010))   # same calibration seeds as calibrate_latency
-A_MAX = 50.0                # search limit for a (ours)
+TOL = 0.005                 # all three targets within about 0.005
+CAL_SEEDS = tuple(range(1000, 1010))   # calibration seeds
+A_MAX = 50.0                # search limit for a
 # reported checks, never fitted ([9] Tables 6, 13, 15)
 REF = {"ngsac_mdr": 0.728, "ngsac_urgent_other": (0.386, 0.404),
        "priority": {"latency": 0.768, "MDR": 0.424, "Urgent": 0.765},
@@ -97,15 +91,14 @@ def rates(df):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="configs/sev.yaml", help="a non-base setting (default configs/sev.yaml)")
+    ap.add_argument("--config", default="configs/sev.yaml", help="config file (default configs/sev.yaml)")
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     if cfg.get("setting", "base") == "base":
-        raise SystemExit("calibrate_severity is for a non-base setting (e.g. --config configs/sev.yaml); "
-                         "the base calibration is experiments.calibrate_latency")
+        raise SystemExit("calibrate_severity needs a config with a non-base setting (e.g. configs/sev.yaml)")
     out_dir = results_dir(cfg)
 
-    # coarse scan, printed so the shape of Urgent(a) is visible (ours)
+    # coarse scan, printed so the shape of Urgent(a) is visible
     print("a       l_loc    l_off    proxy Urgent on-time (Normal)")
     scan = {}
     for a in (0.0, 0.5, 1.0, 2.0, 4.0, 8.0):
@@ -163,13 +156,12 @@ def main(argv=None):
           f"latency {no['latency']:.3f} s")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = {"setting": cfg["setting"], "severity_scope": cfg["patients"]["severity_scope"],  # Step 2h
+    out = {"setting": cfg["setting"], "severity_scope": cfg["patients"]["severity_scope"],
            "severity_a": a, "l_loc": l_loc, "l_off": l_off,
            "targets": targets, "fitted": fitted, "tol": TOL, "checks": checks,
            "scan": {f"{k:g}": {"l_loc": v[0], "l_off": v[1], "proxy_urgent": v[2]} for k, v in scan.items()},
            "proxy": {"p_local": NGSACProxy.P_LOCAL, "servers": "uniform", "seed": 0},
            "formula": "c = U(0.5, 1.5) x (1 + a x HSS)",
-           "decision": "D10 (Step 2g, 2026-11-12); D2 targets unchanged",
            "seeds": list(CAL_SEEDS), "scenario": "Normal", "rates": "pooled over messages"}
     path = out_dir / "latency_calibration.json"
     path.write_text(json.dumps(out, indent=2))

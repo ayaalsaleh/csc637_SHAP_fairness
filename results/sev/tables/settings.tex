@@ -1,0 +1,33 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Simulation settings and hyperparameters (configs/sev.yaml) with their sources.}
+\label{tab:settings}
+\begin{tabular}{llll}
+\toprule
+Group & Setting & Value & Source \\
+\midrule
+Environment & Shift length $T$ (steps of 1 min) & 500 & [9] Sec. 5.2 \\
+ & Deadline $\tau_{max}$ (s) & 0.7 & [9] Sec. 6.4 \\
+ & Patients / staff devices / edge servers & 50 / 50 / 5 & ours / [9] Table 5 \\
+ & Server latency factors $\lambda_j$ & 0.7, 0.85, 1.0, 1.2, 1.5 & [9] Sec. 3.4 \\
+ & Server capacities $c_j$ & 3, 5, 8, 10, 12 & [9] Table 5 \\
+ & Energy local / server (mJ) & 5.0 / 0.8 & [9] Table 5 \\
+ & $l_{loc}$, $l_{off}$ (s), severity $a$ & 1.355, 0.339, 0.911 & fitted to [9] \\
+NG-SAC-M & Actor / critics / migration net & 256-256-128 / 2$\times$256-256 / 64-32 & [9] Sec. 4.4; critics ours \\
+ & Learning rate, batch, buffer & 0.0003, 512, 200000 & [9] Table 5 \\
+ & $\gamma$, $\tau$, $\alpha$ & 0.99, 0.005, 0.2 & [9] Table 5 \\
+ & Nash $\lambda$, shaping weight & 0.15, 0.3 & [9] Eqs. 8-9 \\
+ & Training episodes (scenario cycle) & 300 & [9] Sec. 5.2 \\
+Corrections & Static penalty weights $w_k$ (I/A/U) & 0.25, 0.5, 1.0 & ours \\
+ & $\beta$ static penalty / SHAP reward & 0.2 / 0.2 & validation \\
+ & $q_k$ window (messages per class) & 200 & ours \\
+SGDS & Reservation threshold $\rho_{min}$ & 0.5 & validation grid \\
+ & Energy / latency budget & 1.1 / 1.1 & validation grid \\
+ & Safety margin (s), window, min.\ count & 0.02, 200, 10 & fixed \\
+ & Targets of $q_k$ & no-inversion & fixed \\
+Evaluation & Training seeds / test runs & 0-4 / 30 per seed (test2: 200-229) & ours \\
+ & Validation seeds & 100-109 & ours \\
+\bottomrule
+\end{tabular}
+\end{table}

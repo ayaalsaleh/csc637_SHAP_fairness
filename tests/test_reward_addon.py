@@ -1,4 +1,4 @@
-"""Reward add-on hook and static fairness penalty (Step 2c). Run:  python -m pytest -q
+"""Reward add-on hook and static fairness penalty. Run:  python -m pytest -q
 
 Same tiny config as tests/test_agent.py (20-step shifts, warm-up 8, batch 8,
 small networks); these test the mechanics only.
@@ -16,7 +16,7 @@ from experiments import evaluate, train
 from reward import make_addon
 from reward.static_penalty import StaticPenalty
 
-W = {"Informative": 0.25, "Alert": 0.5, "Urgent": 1.0}    # plan section 13.2
+W = {"Informative": 0.25, "Alert": 0.5, "Urgent": 1.0}
 
 
 @pytest.fixture(scope="module")

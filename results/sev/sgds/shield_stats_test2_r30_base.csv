@@ -1,3 +1,0 @@
-method,seed,overrides,reserved_blocks,local_rescues,budget_blocks,messages
-PriorityRule(host),0,0,0,0,0,60000
-SGDS-final@priority,0,32200,0,582,7007,60000

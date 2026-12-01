@@ -28,15 +28,14 @@ class NGSACM:
     mode = "host"
 
     def __init__(self, cfg, seed=0, device="cpu", use_migration=True, n_state=16):
-        """n_state = observation size: 16 env features ([9] Sec. 4.4) for every method except
-        ours_act_q (D18: 19 = 16 + q_I, q_A, q_U); actor, critics, migration net and buffer use it."""
+        """n_state = observation size (the 16 state features, [9] Sec. 4.4)."""
         a = cfg["ngsac"]
         self.n_state = int(n_state)
         self.cfg = a
         self.device = torch.device(device)
         torch.manual_seed(seed)
         self.rng = np.random.default_rng(seed)
-        ha, hc, hm = a["actor_hidden"], a["critic_hidden"], a["mig_hidden"]   # D6
+        ha, hc, hm = a["actor_hidden"], a["critic_hidden"], a["mig_hidden"]
         n = self.n_state
         self.actor = Actor(n, 6, ha).to(self.device)
         self.q1, self.q2 = Critic(n, 6, hc).to(self.device), Critic(n, 6, hc).to(self.device)
@@ -46,7 +45,7 @@ class NGSACM:
         self.mig = MigrationNet(n, hm).to(self.device)
         self.use_migration = use_migration
         lr = a["lr"]
-        # foreach=True: same Adam math, batched over parameters (ours: faster; Adam was ~20 % of update time)
+        # foreach=True: same Adam update, batched over parameters (faster)
         self.opt_actor = torch.optim.Adam(self.actor.parameters(), lr=lr, foreach=True)
         self.opt_critic = torch.optim.Adam(list(self.q1.parameters()) + list(self.q2.parameters()), lr=lr, foreach=True)
         self.opt_mig = torch.optim.Adam(self.mig.parameters(), lr=lr, foreach=True)
@@ -139,11 +138,11 @@ class NGSACM:
         d["updates"] = self.updates
         d["rng"] = self.rng.bit_generator.state
         # torch RNG drives action sampling (multinomial); saved so --resume
-        # continues the same random stream as an uninterrupted run (ours, rule 4)
+        # continues the same random stream as an uninterrupted run
         d["torch_rng"] = torch.get_rng_state()
         if self.device.type == "cuda":
-            # only the GPU this agent runs on (ours, Step 2d): a checkpoint from a 2-GPU
-            # machine (Kaggle T4 x2) must also resume on a 1-GPU machine (P100) or a CPU
+            # only the GPU this agent runs on, so a checkpoint from a multi-GPU machine
+            # also resumes on a single-GPU machine or a CPU
             d["cuda_rng"] = torch.cuda.get_rng_state(self.device)
         if with_buffer:
             d["buffer"] = self.buffer.state_dict()
@@ -153,14 +152,14 @@ class NGSACM:
         for k in ("actor", "q1", "q2", "q1_t", "q2_t", "mig", "opt_actor", "opt_critic", "opt_mig"):
             getattr(self, k).load_state_dict(d[k])
         for opt in (self.opt_actor, self.opt_critic, self.opt_mig):
-            for g in opt.param_groups:      # checkpoints from before Step 2c saved foreach=None
+            for g in opt.param_groups:      # older checkpoints saved foreach=None
                 g["foreach"] = True
         self.updates = d["updates"]
         self.rng.bit_generator.state = d["rng"]
         if "torch_rng" in d:
             torch.set_rng_state(d["torch_rng"].cpu())
         # map_location moves the saved RNG states to self.device, but torch needs them as
-        # CPU byte tensors (ours, Step 2d). On a CPU machine the CUDA state is ignored.
+        # CPU byte tensors. On a CPU machine the CUDA state is ignored.
         if "cuda_rng" in d and self.device.type == "cuda":
             state = d["cuda_rng"]
             state = state[0] if isinstance(state, (list, tuple)) else state   # old format: all GPUs

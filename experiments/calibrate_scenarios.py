@@ -1,4 +1,4 @@
-"""Step 0a: find the condition mix of each scenario (plan 12.1).
+"""Find the patient condition mix of each scenario.
 
 [9] Table 4 gives, per scenario, the share of Urgent and Alert messages and
 the share of Normal-condition patients, but not the mix of the 7 abnormal
@@ -48,7 +48,7 @@ def solve(target_u, target_a, normal_share, probs, P):
     Class shares are matched first (within 1 point where possible). The
     Normal-patient share of [9] Table 4 is kept when that is feasible and
     raised only as much as needed otherwise: with our HSS, 60 % Normal
-    patients cannot give 80 % Informative messages (see README, D8).
+    patients cannot give 80 % Informative messages.
     """
     names = list(probs.keys())
     abn = [n for n in names if n != "Normal"]

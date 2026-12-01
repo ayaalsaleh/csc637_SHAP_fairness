@@ -1,6 +1,4 @@
 {
-  "step": "B",
-  "plan": "plan section 12; D11 (theta), D12 (kappa)",
   "setting": "sev",
   "date": "2026-11-13",
   "git_commit": "600959a",
@@ -23,7 +21,7 @@
   "excluded_constant_in_class": [
     "msg_class"
   ],
-  "exclusion_rule": "features constant within a class are excluded from F*_k and V2 before ranking, since |x - xbar| = 0",
+  "exclusion_rule": "features constant within a class are excluded from F*_k before ranking",
   "sample_seed": 0,
   "seconds_per_seed": {
     "0": 247.6,
@@ -99,10 +97,7 @@
     "Urgent": 1.0
   },
   "kappa": {
-    "ours": 24.75191046139171,
-    "v1": 5.528725975547764,
-    "v2": 39.930106927458745,
-    "v3": 42.80385660613516
+    "ours": 24.75191046139171
   },
   "kappa_detail": {
     "ours": {
@@ -118,51 +113,9 @@
         "Normal|Alert",
         "Normal|Urgent"
       ]
-    },
-    "v1": {
-      "kappa": 5.528725975547764,
-      "mean_static": 0.7878562115850252,
-      "mean_unscaled": 0.14250230795838412,
-      "n_late": 5369,
-      "n_late_all": 18216,
-      "active_pairs": [
-        "COVIDWave|Urgent",
-        "FluOutbreak|Alert",
-        "FluOutbreak|Urgent",
-        "Normal|Alert",
-        "Normal|Urgent"
-      ]
-    },
-    "v2": {
-      "kappa": 39.930106927458745,
-      "mean_static": 0.7878562115850252,
-      "mean_unscaled": 0.01973088158807909,
-      "n_late": 5369,
-      "n_late_all": 18216,
-      "active_pairs": [
-        "COVIDWave|Urgent",
-        "FluOutbreak|Alert",
-        "FluOutbreak|Urgent",
-        "Normal|Alert",
-        "Normal|Urgent"
-      ]
-    },
-    "v3": {
-      "kappa": 42.80385660613516,
-      "mean_static": 0.7878562115850252,
-      "mean_unscaled": 0.01840619687227202,
-      "n_late": 5369,
-      "n_late_all": 18216,
-      "active_pairs": [
-        "COVIDWave|Urgent",
-        "FluOutbreak|Alert",
-        "FluOutbreak|Urgent",
-        "Normal|Alert",
-        "Normal|Urgent"
-      ]
     }
   },
-  "kappa_rule": "D12 (revised Nov 13): mean static penalty per late message / mean unscaled term per late message, both at beta = 1, over the late messages of pi_0 (validation, 3 seeds) in (scenario, class) pairs with q_k < 1 under the frozen theta",
+  "kappa_rule": "mean static penalty per late message / mean unscaled term per late message, both at beta = 1, over the late messages of pi_0 (validation, 3 seeds) in (scenario, class) pairs with q_k < 1 under the best-baseline targets",
   "classes": {
     "Informative": {
       "features": [
@@ -306,7 +259,6 @@
         "net_weak_share": 0.4853060373844335,
         "net_avg_utilization": 0.35540119862970204
       },
-      "v2_feature": "net_avg_battery",
       "n_late": {
         "0": 1000,
         "1": 1000,
@@ -460,7 +412,6 @@
         "net_weak_share": 0.4815751243218033,
         "net_avg_utilization": 0.35275324115766876
       },
-      "v2_feature": "load_s3",
       "n_late": {
         "0": 1000,
         "1": 1000,
@@ -616,7 +567,6 @@
         "net_weak_share": 0.49880535302457424,
         "net_avg_utilization": 0.3510982042260711
       },
-      "v2_feature": "load_s1",
       "n_late": {
         "0": 1000,
         "1": 1000,

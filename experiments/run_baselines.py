@@ -1,17 +1,14 @@
-"""Run No Offloading and the priority rule on all 4 scenarios x 30 runs.
+"""Run No Offloading and the priority rule on all 4 scenarios.
 
-Also runs the calibration-only NG-SAC-M proxy (agents.rules.NGSACProxy) as a
-check against [9]'s NG-SAC-M row (method "ngsac_proxy"; not a baseline).
+Also runs the calibration-only NG-SAC-M proxy (agents.rules.NGSACProxy) as a check against [9]'s NG-SAC-M
+row (method "ngsac_proxy"; not a baseline).
 
-Saves one Parquet log per (method, scenario) in results/logs/ and prints a
-summary table (mean over the 30 runs).
+Saves one Parquet log per (method, scenario) in results/sev/logs/ and prints a summary table (mean over runs).
 
-Run:  python -m experiments.run_baselines            (all 30 runs)
-      python -m experiments.run_baselines --runs 5   (quick check)
-      python -m experiments.run_baselines --split validation   (seeds 100-109; files get _val)
---split validation (ours, Step 2f) gives the validation logs needed for beta selection
-(plan section 13) and writes results/baseline_summary_val.csv.
---config configs/sev.yaml (Step 2g, D10) writes everything to results/sev/ instead.
+Run:  python -m experiments.run_baselines                       (eval split, seeds 42-71)
+      python -m experiments.run_baselines --split validation    (seeds 100-109; files get _val)
+      python -m experiments.run_baselines --runs 5              (quick check)
+The summary is saved as results/sev/baseline_summary[_val].csv.
 """
 import argparse
 from pathlib import Path
@@ -34,14 +31,12 @@ def main(argv=None, cfg=None, logdir=None, outdir=None):
     ap.add_argument("--split", default="eval", choices=list(SPLITS),
                     help="eval = seeds 42-71; validation = seeds 100-109")
     ap.add_argument("--config", default=None,
-                    help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
-                         "outputs go to that setting's results folder; ours, Step 2g)")
+                    help="config file (default configs/sev.yaml)")
     args = ap.parse_args(argv)
 
     cfg = cfg or load_config(args.config)
     if not cfg["latency"]["calibrated"]:
-        print("WARNING: latencies are not calibrated yet "
-              "(run the calibration of this setting first: calibrate_latency / calibrate_severity).")
+        print("WARNING: latencies are not calibrated yet (run experiments.calibrate_severity first).")
     seeds = SPLITS[args.split][: args.runs]
     logdir = Path(logdir) if logdir else results_dir(cfg) / "logs"
     logdir.mkdir(parents=True, exist_ok=True)

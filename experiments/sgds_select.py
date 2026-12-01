@@ -1,20 +1,17 @@
-"""Choose SGDS's two settings on the VALIDATION split only (seeds 100-109), with the plan's beta rule (D20).
+"""Choose SGDS's two settings on the validation split only (seeds 100-109).
 
-Rule (plan section 13, as experiments/select_beta.py, fixed before the test2 run): among the grid, keep
-the points whose energy and latency are within +10 % of NG-SAC-M and whose device and patient guardrails
-are no more than 5 % below NG-SAC-M, in EVERY scenario (mean over NG-SAC-M seeds 0-2, 10 runs each); pick
-the highest mean CTFI under the noinv targets (D17, primary for test2); ties -> the weaker intervention
-(larger rho_min, then smaller budget). The window (200), trigger targets (noinv), margin (0.02 s) and
-min_count (10) are fixed, not tuned.
+Rule (the same as experiments/select_beta.py, fixed before the final test): among the grid, keep the points
+whose energy and latency are within +10 % of NG-SAC-M and whose device and patient guardrails are no more
+than 5 % below NG-SAC-M, in every scenario (mean over NG-SAC-M seeds 0-2, 10 runs each); pick the highest
+mean CTFI under the no-inversion targets; ties -> the weaker intervention (larger rho_min, then smaller
+budget). The window (200), targets (no-inversion), margin (0.02 s) and min_count (10) are fixed, not tuned.
 
-Moved from shap_shield/select_settings.py (refactor, Nov 18); same grid and rule. Grid from configs/sev.yaml
-sgds.rho_grid {0.3, 0.5, 0.7} x sgds.budget_grid {1.05, 1.08, 1.10} (e_budget = l_budget). 9 points x 3 seeds
-x 40 shifts.
+Grid from configs/sev.yaml: sgds.rho_grid {0.3, 0.5, 0.7} x sgds.budget_grid {1.05, 1.08, 1.10}
+(e_budget = l_budget). 9 points x 3 seeds x 40 shifts.
 
   python -m experiments.sgds_select                     # ~10-15 min on CPU
-Writes results/sev/sgds/chosen.json and select_grid.csv. The chosen values are then set by hand in
-configs/sev.yaml (sgds.rho_min, sgds.e_budget, sgds.l_budget); sgds_run warns if the two differ.
-Selected Nov 18: rho_min 0.5, budget 1.10 (already in configs/sev.yaml).
+Writes results/sev/sgds/chosen.json and select_grid.csv. The chosen values (rho_min 0.5, budget 1.10) are set
+in configs/sev.yaml (sgds.rho_min, sgds.e_budget, sgds.l_budget); sgds_run warns if the two differ.
 """
 import argparse
 import itertools
@@ -27,7 +24,7 @@ from env import load_config
 from experiments.runner import SPLITS, evaluate
 from experiments.sgds_run import CONFIG, load_agent, load_inputs, make_policy, paths, per_run, seed_level, summarize
 
-TOL, GUARD_TOL = 0.10, 0.05             # plan section 3 success criteria (+10 % energy/latency, -5 % guardrails)
+TOL, GUARD_TOL = 0.10, 0.05             # +10 % energy/latency, -5 % guardrails (paper Eq. 6)
 
 
 def feasible(by_sc_row):

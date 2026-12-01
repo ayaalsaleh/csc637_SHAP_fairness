@@ -1,41 +1,33 @@
-"""Per-class on-time targets theta_k per scenario, from the Parquet logs only.
+"""Per-class on-time targets theta_k per scenario, from the Parquet logs only (paper Section IV-A).
 
-D11 (Step 3a, Nov 13): theta_k[scenario] = max over the target
-methods {NG-SAC-M (3 seeds), priority rule} of the class-k mean D_k. A method's mean D_k is
-the mean over its seeds of the seed means (each seed: D_k per run, then mean over runs;
-plan section 13), never a max over seeds. The static penalty is a competitor, scored like
-our method, and never sets targets.
+Three target sets, all from the validation logs (seeds 100-109) and fixed before any correction was
+trained. A method's mean D_k is the mean over its seeds of the seed means (each seed: D_k per run,
+then mean over runs), never a max over seeds.
 
-Frozen targets (--freeze): <results>/theta.json from the VALIDATION logs (seeds 100-109;
-used for q_k, kappa and beta selection), plus <results>/theta_eval.json from the evaluation
-logs (seeds 42-71; reporting only). Both carry provenance (methods, seeds, split, date, git
-commit). An existing theta.json is never overwritten without --force.
+  No-inversion (--noinv, primary): theta_k = NG-SAC-M's Informative on-time rate D_I (seeds 0-2), the
+      same for all three classes, so that no class is served worse than the best-served one.
+      Saved to results/sev/theta_noinv.json.
+  Best baseline (--freeze, check): theta_k = max over {NG-SAC-M (seeds 0-2), priority rule} of the
+      class-k mean D_k. The static penalty is a competitor and never sets targets. Saved to
+      results/sev/theta.json.
+  Parity (--parity, check): theta_k = NG-SAC-M's overall MDR (seeds 0-2), the same for all three
+      classes; also the target of the SHAP-guided reward during training. Saved to
+      results/sev/theta_parity.json.
+Every file carries provenance (methods, seeds, split, date, git commit); an existing file is kept
+unless --force.
 
 A method is given as a log-name prefix:
   ngsac_m                 every seed found (ngsac_m_seed<s>_<scenario>.parquet)
   ngsac_m_seed0           seed 0 only
-  static_penalty_b0.1     static penalty with beta 0.1, every seed found (not for --freeze, D11)
+  static_penalty_b0.2     static penalty with beta 0.2, every seed found
   priority_rule           (the rules are logged as seed 0)
 Snapshot logs (<run>_ep150_<scenario>.parquet) never match.
 
-Parity targets (--parity; D14, Nov 16; sensitivity analysis only, the frozen theta stays
-primary): theta_k[scenario] = NG-SAC-M's overall MDR on the validation split (mean over seeds 0-2 of
-the seed means of the per-run MDR), the same value for all three classes. Saved to
-<results>/theta_parity.json (never theta.json); an existing file is kept unless --force.
-
-No-inversion targets (--noinv; D17, Nov 16; PRIMARY CTFI for the test2 comparison, frozen and
-parity are then sensitivity sets): theta_k[scenario] = NG-SAC-M's Informative on-time rate D_I on the
-validation split (D_I per run, mean over runs per seed, then mean over seeds 0-2), the same value for
-all three classes ("no class served worse than the benchmark's best-served class"). Saved to
-<results>/theta_noinv.json (never theta.json or theta_parity.json); kept unless --force.
-
 Run:
-  python -m experiments.theta --config configs/sev.yaml --parity      (D14: theta_parity.json)
-  python -m experiments.theta --config configs/sev.yaml --noinv       (D17: theta_noinv.json)
-  python -m experiments.theta --config configs/sev.yaml --freeze
-      (D11: writes results/sev/theta.json and results/sev/theta_eval.json)
-  python -m experiments.theta --config configs/sev.yaml --methods ngsac_m priority_rule
-      --split validation --out results/sev/theta_check.json      (any other set; not frozen)
+  python -m experiments.theta --noinv
+  python -m experiments.theta --freeze
+  python -m experiments.theta --parity
+  python -m experiments.theta --methods ngsac_m priority_rule --split validation --out <file>   (a check)
 """
 import argparse
 import datetime
@@ -50,15 +42,15 @@ from env.config import RESULTS, load_config, results_dir
 from experiments.runner import SCENARIOS, SPLITS, split_suffix
 from fairness.metrics import CLASSES, on_time_rates
 
-# D11: the methods that set the targets, and the training seeds each must have
+# best-baseline targets: the methods that set them, and the training seeds each must have
 TARGET_METHODS = ("ngsac_m", "priority_rule")
 TARGET_SEEDS = {"ngsac_m": [0, 1, 2], "priority_rule": [0]}   # the rules are logged as seed 0
 
 
 def find_logs(spec, split="eval", logdir=None, tag=None):
-    """Log files of one method spec, as {(seed, scenario): path}. Strict name match (ours):
+    """Log files of one method spec, as {(seed, scenario): path}. Strict name match:
     <prefix>_seed<s>[_<tag>]_<scenario>[_val].parquet, so snapshot (_ep<N>) and other-split logs
-    are skipped unless that tag is asked for (tag: Step 3a, for select_beta --baseline-tag)."""
+    are skipped unless that tag is asked for (select_beta --baseline-tag)."""
     logdir = Path(logdir) if logdir else RESULTS / "logs"
     m = re.fullmatch(r"(.+)_seed(\d+)", spec)
     prefix, seed = (m.group(1), m.group(2)) if m else (spec, r"\d+")
@@ -76,7 +68,7 @@ def find_logs(spec, split="eval", logdir=None, tag=None):
 def class_rates(spec, split="eval", logdir=None):
     """Mean D_k per scenario for one method spec: ({scenario: {class: D_k}}, seeds, per-seed D_k).
     D_k is computed per run (one shift) and averaged over the runs of each seed; the method's
-    value is the mean of the seed means (D11; equal to the pooled mean when every seed has the
+    value is the mean of the seed means (equal to the pooled mean when every seed has the
     same number of runs, which is the case here)."""
     files = find_logs(spec, split, logdir)
     if not files:
@@ -98,7 +90,7 @@ def class_rates(spec, split="eval", logdir=None):
 
 
 def compute_theta(specs, split="eval", logdir=None):
-    """theta per scenario = max over methods of the class-k mean D_k (D11, plan section 13)."""
+    """theta per scenario = max over methods of the class-k mean D_k (best-baseline targets)."""
     rates, seeds, per_seed = {}, {}, {}
     for spec in specs:
         rates[spec], seeds[spec], per_seed[spec] = class_rates(spec, split, logdir)
@@ -111,22 +103,22 @@ def compute_theta(specs, split="eval", logdir=None):
     return {"split": split, "split_seeds": list(SPLITS[split]), "methods": list(specs),
             "training_seeds": seeds, "theta": theta, "from_method": argmax, "D_k": rates,
             "D_k_per_seed": per_seed,
-            "rule": "D11: theta_k = max over methods of the class-k mean D_k (D_k per run, mean over "
-                    "runs per seed, then mean over seeds), per scenario (plan section 13)"}
+            "rule": "theta_k = max over methods of the class-k mean D_k (D_k per run, mean over "
+                    "runs per seed, then mean over seeds), per scenario"}
 
 
 def check_target_set(res):
-    """--freeze only (D11): targets come from NG-SAC-M seeds 0-2 and the priority rule, nothing else."""
+    """--freeze only: targets come from NG-SAC-M seeds 0-2 and the priority rule, nothing else."""
     if sorted(res["methods"]) != sorted(TARGET_METHODS):
-        raise SystemExit(f"--freeze: D11 targets use exactly {list(TARGET_METHODS)}, got {res['methods']}")
+        raise SystemExit(f"--freeze: the targets use exactly {list(TARGET_METHODS)}, got {res['methods']}")
     for m, want in TARGET_SEEDS.items():
         if res["training_seeds"][m] != want:
             raise SystemExit(f"--freeze: {m} has {res['split']} logs for seeds "
-                             f"{res['training_seeds'][m]}, D11 needs {want} (evaluate the missing seed first)")
+                             f"{res['training_seeds'][m]}, the targets need {want} (evaluate the missing seed first)")
 
 
 def compute_parity(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
-    """D14 parity targets: per scenario, NG-SAC-M overall MDR (per run, mean over runs per seed, then
+    """Parity targets: per scenario, NG-SAC-M overall MDR (per run, mean over runs per seed, then
     mean over seeds), the same theta for every class. Stops if a seed or scenario log is missing."""
     files = find_logs(spec, split, logdir)
     theta, per_seed = {}, {}
@@ -143,34 +135,32 @@ def compute_parity(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
     return {"split": split, "split_seeds": list(SPLITS[split]), "methods": [spec],
             "training_seeds": {spec: list(seeds)}, "theta": theta, "MDR_per_seed": per_seed,
             "from_method": {sc: {k: spec for k in CLASSES} for sc in SCENARIOS},
-            "parity": True, "decision": "D14",
-            "rule": "D14: theta_k = NG-SAC-M overall MDR per scenario (per run, mean over runs per seed, "
-                    "then mean over seeds 0-2), validation split, the same for all three classes; "
-                    "sensitivity analysis only, the frozen theta.json stays primary"}
+            "parity": True,
+            "rule": "theta_k = NG-SAC-M overall MDR per scenario (per run, mean over runs per seed, "
+                    "then mean over seeds 0-2), validation split, the same for all three classes"}
 
 
 def compute_noinv(logdir, spec="ngsac_m", seeds=(0, 1, 2), split="validation"):
-    """D17 no-inversion targets: per scenario, NG-SAC-M's Informative D_I (class_rates: per run, mean
+    """No-inversion targets: per scenario, NG-SAC-M's Informative D_I (class_rates: per run, mean
     over runs per seed, then mean over seeds 0-2), the same theta for every class. Stops unless the
-    logs found are exactly seeds 0-2 (D11 seed rule)."""
+    logs found are exactly seeds 0-2."""
     rates, found, per_seed = class_rates(spec, split, logdir)
     if found != list(seeds):
-        raise SystemExit(f"--noinv: {spec} has {split} logs for seeds {found}, D17 needs {list(seeds)}")
+        raise SystemExit(f"--noinv: {spec} has {split} logs for seeds {found}, the targets need {list(seeds)}")
     theta = {sc: {k: rates[sc]["Informative"] for k in CLASSES} for sc in SCENARIOS}
     return {"split": split, "split_seeds": list(SPLITS[split]), "methods": [spec],
             "training_seeds": {spec: list(seeds)}, "theta": theta, "D_k": rates, "D_k_per_seed": per_seed,
             "from_method": {sc: {k: spec for k in CLASSES} for sc in SCENARIOS},
-            "noinv": True, "decision": "D17",
-            "rule": "D17: theta_k = NG-SAC-M Informative on-time rate D_I per scenario (per run, mean over "
+            "noinv": True,
+            "rule": "theta_k = NG-SAC-M Informative on-time rate D_I per scenario (per run, mean over "
                     "runs per seed, then mean over seeds 0-2), validation split, the same for all three "
-                    "classes (no class served worse than the benchmark's best-served class); primary "
-                    "CTFI for the test2 comparison"}
+                    "classes (no class served worse than the best-served class)"}
 
 
 def provenance(cfg, logdir):
-    """Fields that record how a frozen theta was made (ours, Step 3a)."""
+    """Fields that record how a target file was made."""
     from experiments.train import git_commit           # local import: train imports torch
-    return {"frozen": True, "decision": "D11", "setting": cfg.get("setting", "base"),
+    return {"frozen": True, "setting": cfg.get("setting", "base"),
             "date": datetime.date.today().isoformat(), "git_commit": git_commit(),
             "logdir": str(logdir)}
 
@@ -186,39 +176,36 @@ def print_theta(res, label):
 def main(argv=None, logdir=None, cfg=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--methods", nargs="+", default=None,
-                    help="log-name prefixes, e.g. ngsac_m priority_rule (--freeze default: the D11 set)")
+                    help="log-name prefixes, e.g. ngsac_m priority_rule (--freeze default: these two)")
     ap.add_argument("--split", default="eval", choices=list(SPLITS))
     ap.add_argument("--out", default=None, help="output JSON (not with --freeze)")
     ap.add_argument("--freeze", action="store_true",
-                    help="D11: write <results>/theta.json (validation) and theta_eval.json (eval, reporting)")
+                    help="write theta.json (best-baseline targets, validation)")
     ap.add_argument("--force", action="store_true",
                     help="with --freeze / --parity: overwrite an existing theta.json / theta_parity.json")
     ap.add_argument("--parity", action="store_true",
-                    help="D14: write <results>/theta_parity.json (NG-SAC-M validation MDR, all classes)")
+                    help="write theta_parity.json (NG-SAC-M validation MDR, all classes)")
     ap.add_argument("--noinv", action="store_true",
-                    help="D17: write <results>/theta_noinv.json (NG-SAC-M validation D_I, all classes)")
+                    help="write theta_noinv.json (NG-SAC-M validation D_I, all classes)")
     ap.add_argument("--config", default=None,
-                    help="config file, e.g. configs/sev.yaml (default configs/default.yaml = base setting; "
-                         "outputs go to that setting's results folder; ours, Step 2g)")
+                    help="config file (default configs/sev.yaml)")
     args = ap.parse_args(argv)
 
     cfg = cfg or load_config(args.config)
     res_dir = results_dir(cfg)
-    logdir = Path(logdir) if logdir else res_dir / "logs"   # Step 2g: logs of the setting
+    logdir = Path(logdir) if logdir else res_dir / "logs"
 
     if args.noinv:
-        path = res_dir / "theta_noinv.json"                 # D17: never theta.json / theta_parity.json
+        path = res_dir / "theta_noinv.json"
         if path.exists() and not args.force:
             raise SystemExit(f"{path} exists; use --force to rewrite it")
         res = compute_noinv(logdir)
         res.update(provenance(cfg, logdir))
         res["frozen"] = False
-        res["decision"] = "D17"
-        res["use"] = ("primary CTFI for the test2 comparison (experiments.analyze --split test2); "
-                      "frozen theta.json and theta_parity.json are sensitivity sets there")
+        res["use"] = "primary targets for CTFI and for the SGDS shield"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(res, indent=2))
-        print_theta(res, f"D17 no-inversion, validation logs in {logdir}")
+        print_theta(res, f"no-inversion, validation logs in {logdir}")
         print(f"Saved {path}")
         return res
 
@@ -228,35 +215,30 @@ def main(argv=None, logdir=None, cfg=None):
             raise SystemExit(f"{path} exists; use --force to rewrite it")
         res = compute_parity(logdir)
         res.update(provenance(cfg, logdir))
-        res["frozen"] = False                     # D14: not the frozen D11 targets
-        res["decision"] = "D14"
-        res["use"] = "sensitivity analysis only (experiments.analyze); frozen theta.json stays primary"
+        res["frozen"] = False
+        res["use"] = "check on CTFI; q_k target of the SHAP-guided reward during training"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(res, indent=2))
-        print_theta(res, f"D14 parity, validation logs in {logdir}")
+        print_theta(res, f"parity, validation logs in {logdir}")
         print(f"Saved {path}")
         return res
 
     if args.freeze:
         if args.out:
-            ap.error("--freeze writes <results>/theta.json and theta_eval.json; drop --out")
+            ap.error("--freeze writes <results>/theta.json; drop --out")
         methods = args.methods or list(TARGET_METHODS)
-        frozen = res_dir / "theta.json"
-        if frozen.exists() and not args.force:
-            raise SystemExit(f"{frozen} exists (frozen targets); use --force only to refreeze on purpose")
-        out = {}
-        for split, path in (("validation", frozen), ("eval", res_dir / "theta_eval.json")):
-            res = compute_theta(methods, split, logdir)
-            check_target_set(res)
-            res.update(provenance(cfg, logdir))
-            res["use"] = ("q_k, kappa and beta selection" if split == "validation"
-                          else "reporting only; never used for a choice")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(res, indent=2))
-            print_theta(res, f"{split} logs in {logdir}")
-            print(f"Saved {path}")
-            out[split] = res
-        return out
+        path = res_dir / "theta.json"
+        if path.exists() and not args.force:
+            raise SystemExit(f"{path} exists (frozen targets); use --force only to refreeze on purpose")
+        res = compute_theta(methods, "validation", logdir)
+        check_target_set(res)
+        res.update(provenance(cfg, logdir))
+        res["use"] = "check on CTFI; q_k target of the earlier SHAP-guided terms"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(res, indent=2))
+        print_theta(res, f"validation logs in {logdir}")
+        print(f"Saved {path}")
+        return res
 
     if not args.methods or not args.out:
         ap.error("--methods and --out are required without --freeze")

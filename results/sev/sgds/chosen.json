@@ -1,5 +1,5 @@
 {
-  "rule": "Rule (plan section 13, as experiments/select_beta.py, fixed before the test2 run): among the grid, keep\nthe points whose energy and latency are within +10 % of NG-SAC-M and whose device and patient guardrails\nare no more than 5 % below NG-SAC-M, in EVERY scenario (mean over NG-SAC-M seeds 0-2, 10 runs each); pick\nthe highest mean CTFI under the noinv targets (D17, primary for test2); ties -> the weaker intervention\n(larger rho_min, then smaller budget). The window (200), trigger targets (noinv), margin (0.02 s) and\nmin_count (10) are fixed, not tuned.",
+  "rule": "Rule (the same as experiments/select_beta.py, fixed before the final test): among the grid, keep the points\nwhose energy and latency are within +10 % of NG-SAC-M and whose device and patient guardrails are no more\nthan 5 % below NG-SAC-M, in every scenario (mean over NG-SAC-M seeds 0-2, 10 runs each); pick the highest\nmean CTFI under the no-inversion targets; ties -> the weaker intervention (larger rho_min, then smaller\nbudget). The window (200), targets (no-inversion), margin (0.02 s) and min_count (10) are fixed, not tuned.",
   "split": "validation",
   "eval_seeds": [
     100,

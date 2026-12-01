@@ -66,7 +66,7 @@ def test_host_mode_migrates(cfg):
 
 
 def test_ngsac_proxy_offload_share_and_reproducible(cfg):
-    """Step 2e: the calibration proxy offloads ~88.7 % ([9] Table 6), spreads over
+    """The calibration proxy offloads ~88.7 % ([9] Table 6), spreads over
     all servers, gives identical logs for a fresh instance, and is not a baseline."""
     env = HospitalEnv(cfg, mode="random")
     a1 = [r["action"] for r in run_shift(env, NGSACProxy(), 3, "Normal")]

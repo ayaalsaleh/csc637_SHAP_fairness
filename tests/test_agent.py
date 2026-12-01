@@ -1,4 +1,4 @@
-"""NG-SAC-M sanity checks (Step 2a). Run:  python -m pytest -q
+"""NG-SAC-M sanity checks. Run:  python -m pytest -q
 
 A tiny config (20-step shifts, warm-up 8, batch 8, 32 hidden units) keeps
 these fast; it only tests the mechanics, not learning.
@@ -79,7 +79,7 @@ def test_migration_net_returns_bool(tiny_cfg):
 
 
 def test_network_sizes_from_config():
-    """D6: actor 16-256-256-128-6, migration net 16-64-32-2 ([9] Sec. 4.4); critics 17-256-256-6."""
+    """Actor 16-256-256-128-6, migration net 16-64-32-2 ([9] Sec. 4.4); critics 17-256-256-6."""
     agent = NGSACM(load_config(), seed=0)
     widths = lambda net: [m.out_features for m in net.net if isinstance(m, torch.nn.Linear)]
     assert widths(agent.actor) == [256, 256, 128, 6]
@@ -145,13 +145,13 @@ def test_resume_continues_from_right_episode(tiny_cfg, tmp_path):
     pd.testing.assert_frame_equal(a, b)            # resumed run == uninterrupted run
 
 
-# ------------------------------------------------------------ Step 2d: GPU / Kaggle
+# ------------------------------------------------------------ GPU, checkpoints, provenance
 needs_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA GPU on this machine")
 
 
 @needs_cuda
 def test_model_saved_on_cuda_loads_on_cpu(tiny_cfg, tmp_path):
-    """Train on the GPU, then load model.pt and ckpt.pt on the CPU (as after a Kaggle run):
+    """Train on the GPU, then load model.pt and ckpt.pt on the CPU:
     same greedy actions and migration decisions, buffer restored, --resume on CPU works."""
     train.main(["--episodes", "1", "--device", "cuda", "--out", str(tmp_path)], cfg=tiny_cfg)
     gpu = NGSACM(tiny_cfg, seed=0, device="cuda")
@@ -181,7 +181,7 @@ def test_device_cuda_without_gpu_stops_clearly():
 
 def test_max_hours_stops_with_checkpoint_then_resumes(tiny_cfg, tmp_path):
     """--max-hours 0 stops after the first episode with a checkpoint and no model.pt;
-    --resume then finishes, and the log equals an uninterrupted run (Kaggle 12 h limit)."""
+    --resume then finishes, and the log equals an uninterrupted run (wall-clock session limits)."""
     full, part = tmp_path / "full", tmp_path / "part"
     train.main(["--episodes", "3", "--out", str(full)], cfg=tiny_cfg)
     train.main(["--episodes", "3", "--out", str(part), "--max-hours", "0"], cfg=tiny_cfg)
@@ -195,7 +195,7 @@ def test_max_hours_stops_with_checkpoint_then_resumes(tiny_cfg, tmp_path):
 
 
 def test_meta_has_run_info(tiny_cfg, tmp_path):
-    """meta.json records git commit, loaded l_loc / l_off, machine name and device (ours)."""
+    """meta.json records git commit, loaded l_loc / l_off, machine name and device."""
     train.main(["--episodes", "1", "--device", "cpu", "--out", str(tmp_path)], cfg=tiny_cfg)
     meta = json.loads((tmp_path / "meta.json").read_text())
     assert isinstance(meta["git_commit"], str) and meta["git_commit"]

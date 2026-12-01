@@ -1,4 +1,4 @@
-"""Small MLPs for NG-SAC-M. Hidden sizes come from configs/default.yaml (D6):
+"""Small MLPs for NG-SAC-M. Hidden sizes come from configs/sev.yaml:
 actor 16-256-256-128-6 and migration net 16-64-32-2 ([9] Sec. 4.4),
 critics 17-256-256-6 (ours; [9] does not give the critic size).
 

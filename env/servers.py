@@ -2,7 +2,7 @@
 
 Source: NG-SAC-M [9] Sec. 3.4 and Table 5 (lambda_j, c_j, E_j), Eq. 5
 (congestion cost), Eq. 6 (potential). The 10-step load window and the
-queueing rule for full servers are our choices (plan 12.5).
+queueing delay of full servers are our choices.
 """
 from collections import deque
 
@@ -22,7 +22,7 @@ class Servers:
     def reset(self):
         self.history = deque(maxlen=self.window)  # one vector of counts per step
         self.load = np.zeros(self.S)
-        self.down = None   # D21 (ours, stress test): index of a server that is down now, set by the env; None = all up
+        self.down = None   # outage stress test: index of a server that is down now, set by the env; None = all up
 
     def end_step(self, sent_to=None):
         """Record this step's assignment and refresh n_j over the last `window` steps."""
@@ -53,14 +53,14 @@ class Servers:
         return float(total)
 
     def ratios(self):
-        """Observed load ratios min(n_j / c_j, 1). D21 (ours): a down server is observed as full (1.0)."""
+        """Observed load ratios min(n_j / c_j, 1). A down server is observed as full (1.0)."""
         r = np.minimum(self.load / self.cap, 1.0)
         if self.down is not None:
             r[self.down] = 1.0
         return r
 
     def least_loaded(self):
-        """Lowest n_j / c_j. D21 (ours): a down server counts with its observed ratio 1.0."""
+        """Lowest n_j / c_j. A down server counts with its observed ratio 1.0."""
         r = self.load / self.cap
         if self.down is not None:
             r[self.down] = 1.0

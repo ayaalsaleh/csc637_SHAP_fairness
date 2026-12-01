@@ -2455,6 +2455,6 @@
     "variant": "ours_act",
     "kappa": 2.9052098207631443,
     "window": 200,
-    "theta": "parity (D14 targets, D15)"
+    "theta": "NG-SAC-M overall MDR per scenario"
   }
 }

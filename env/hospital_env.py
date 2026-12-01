@@ -9,14 +9,14 @@ Two handling modes:
   * "host"   : one agent on one host device for the whole shift, with
                migration (NG-SAC-M and its variants) [9] Sec. 3.3.
   * "random" : each message is handled by a random staff device, and a
-               dead device drops it (methods without migration) plan 12.4.
+               dead device drops its local tasks (methods without migration).
 
 Usage with migration (host mode):
     obs, info = env.reset(seed=0, options={"scenario": "Normal"})
     obs = env.pre_step(migrate=False)   # optional; migration net decides here
     obs, r, terminated, truncated, info = env.step(action)
 
-Every value used here comes from configs/default.yaml.
+Every value used here comes from configs/sev.yaml.
 """
 import gymnasium as gym
 import numpy as np
@@ -37,25 +37,25 @@ FEATURES = [
 
 SEVERITY_SCOPES = ("both", "offload")
 
-# D21 (ours, pre-registered stress test, Nov 18): a scenario named "<base>+Outage" uses the class mix and
-# arrivals of <base> and switches on the outage of cfg["outage"] (configs/sev.yaml: server 1 down for steps
-# 167-333). Any other scenario name leaves the env exactly as before (opt-in, default off).
+# Server-outage stress test: a scenario named "<base>+Outage" uses the class mix and arrivals of <base>
+# and switches on the outage of cfg["outage"] (configs/sev.yaml: server 1 down for steps 167-333).
+# Any other scenario name leaves the env unchanged.
 OUTAGE_SUFFIX = "+Outage"
 
 
 def split_scenario(name):
-    """(base scenario, outage on?) of a scenario name (D21): "Normal+Outage" -> ("Normal", True)."""
+    """(base scenario, outage on?) of a scenario name: "Normal+Outage" -> ("Normal", True)."""
     if name.endswith(OUTAGE_SUFFIX):
         return name[: -len(OUTAGE_SUFFIX)], True
     return name, False
 
 
 def severity_scope(cfg):
-    """patients.severity_scope (ours, Step 2h, D10): where the severity factor (1 + a HSS)
-    applies. "both" (default, Step 2g): local and offloaded complexity. "offload": offloaded
-    complexity only; local latency uses the base complexity U(0.5, 1.5), because [9]'s No
-    Offloading Urgent MDR (33.8 %) is close to its overall MDR (31.9 %, Table 13), i.e. local
-    processing looks class-blind in [9]. The observed msg_complexity is the offloaded c."""
+    """patients.severity_scope: where the severity factor (1 + a HSS) applies. "offload" (used for all
+    results): offloaded complexity only; local latency uses the base complexity U(0.5, 1.5), because
+    [9]'s No Offloading Urgent MDR (33.8 %) is close to its overall MDR (31.9 %, Table 13), i.e. local
+    processing looks class-blind in [9]. "both": local and offloaded complexity. The observed
+    msg_complexity is the offloaded c."""
     scope = cfg["patients"].get("severity_scope", "both")
     if scope not in SEVERITY_SCOPES:
         raise ValueError(f"patients.severity_scope must be one of {SEVERITY_SCOPES}, got {scope!r}")
@@ -95,11 +95,11 @@ class HospitalEnv(gym.Env):
         if options and "scenario" in options:
             self.scenario = options["scenario"]
         base, outage_on = split_scenario(self.scenario)
-        self.outage = None                                  # D21: off unless the scenario is "<base>+Outage"
+        self.outage = None                                  # off unless the scenario is "<base>+Outage"
         if outage_on:
             spec = (options or {}).get("outage") or self.cfg.get("outage")
             if not spec:
-                raise ValueError(f"scenario {self.scenario!r} needs an outage: section in the config (D21)")
+                raise ValueError(f"scenario {self.scenario!r} needs an outage: section in the config")
             self.outage = {"j": int(spec["server"]) - 1, "start": int(spec["start"]), "end": int(spec["end"])}
         self.t = 0
         self.devices.reset(self.rng)
@@ -121,13 +121,13 @@ class HospitalEnv(gym.Env):
         score = float(self.vitals.score(v)[0])
         k = int(self.vitals.classify(np.array([score]))[0])
         lo, hi = self.cfg["patients"]["complexity"]
-        # D10 (ours, Step 2g): c = U(0.5, 1.5) x (1 + a x HSS). Same single uniform draw
-        # as before, so a = 0 gives exactly the base env's messages and random stream.
+        # c_i = u_i (1 + a HSS_i), u_i ~ U(0.5, 1.5) (paper Section III); a = 0 gives a
+        # severity-independent complexity with the same random stream.
         a = self.cfg["patients"].get("severity_a", 0.0)
         c0 = float(self.rng.uniform(lo, hi))
         c = c0 * (1.0 + a * score)
-        # Step 2h (ours): severity_scope "both" = the factor applies to local and offloaded
-        # processing (Step 2g); "offload" = only offloaded processing, local latency uses c0.
+        # severity_scope "offload": the factor applies to offloaded processing only, local latency
+        # uses u_i; "both": it applies to local and offloaded processing.
         scope = severity_scope(self.cfg)
         self.msg = {
             "patient_id": p, "condition": cond, "hr": float(v[0]), "spo2": float(v[1]),
@@ -141,7 +141,7 @@ class HospitalEnv(gym.Env):
         self.migrated = False
 
     def _update_outage(self):
-        """D21: mark the outage server as down for steps start..end (inclusive) of the shift. No random draws."""
+        """Mark the outage server as down for steps start..end (inclusive) of the shift. No random draws."""
         o = self.outage
         self.servers.down = o["j"] if o is not None and o["start"] <= self.t <= o["end"] else None
 
@@ -157,10 +157,8 @@ class HospitalEnv(gym.Env):
         return np.clip(np.array(host + msg + ratios + net, np.float32), 0.0, 1.0)
 
     def complexity_feature(self, c):
-        """msg_complexity in [0, 1] (ours, Step 2g, D10): (c - lo) / (c_max - lo) with
-        c_max = hi x (1 + a), the largest complexity (HSS <= 1). For a = 0 this is the
-        base scaling (c - lo) / (hi - lo), so observations are unchanged; for a > 0 the
-        old scaling would exceed 1 and be clipped."""
+        """msg_complexity in [0, 1]: (c - lo) / (c_max - lo) with c_max = hi x (1 + a), the
+        largest complexity (HSS <= 1)."""
         lo, hi = self.cfg["patients"]["complexity"]
         c_max = hi * (1.0 + self.cfg["patients"].get("severity_a", 0.0))
         return (c - lo) / (c_max - lo)
@@ -204,7 +202,7 @@ class HospitalEnv(gym.Env):
         else:
             lat_cfg = cfg["latency"]
             if action == 0:
-                latency = lat_cfg["l_loc"] * m["complexity_local"] / d.cpu[h]   # Step 2h scope
+                latency = lat_cfg["l_loc"] * m["complexity_local"] / d.cpu[h]
                 energy = cfg["energy"]["e_loc"]
                 d.storage[h] = min(100.0, d.storage[h] + cfg["devices"]["storage_per_local_task"])
             else:
@@ -216,7 +214,7 @@ class HospitalEnv(gym.Env):
                 latency += self.rng.uniform(*cfg["migration"]["t_mig"])
                 energy += cfg["migration"]["e_mig"]
             if action > 0 and self.servers.down == action - 1:
-                # D21 (ours): sent to the down server -> undelivered; the send energy is spent (as for a
+                # sent to the down server -> undelivered; the send energy is spent (as for a
                 # connectivity failure), the server does not process it (no load added), no latency
                 reason, latency, sent_to = "outage", np.nan, None
             elif h is not None and d.conn[h] < cfg["devices"]["weak"]["conn_below"]:

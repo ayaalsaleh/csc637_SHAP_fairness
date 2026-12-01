@@ -1,18 +1,12 @@
-# Simulation settings for our re-implementation of NG-SAC-M's environment.
+# Simulation and method settings for our re-implementation of NG-SAC-M's environment.
 # Every value says where it comes from:
-#   [9] = Bouchemal et al., "NG-SAC-M", Computer Networks 287 (2026)
-#   plan = our PROJECT_PLAN.html (our own documented choice)
-#
-# SEV setting (Step 2g, decision D10): the MAIN setting from Step 2g on. Identical to
-# configs/default.yaml (the base setting, kept as the sensitivity check) except `setting`
-# and patients.severity_a (+ severity_scope, Step 2h). All outputs go to results/sev/. Use with --config configs/sev.yaml.
-#
-# Step 2h: patients.severity_scope = offload (the severity factor scales offloaded complexity
-# only; local processing is class-blind, as [9]'s No Offloading row suggests). Chosen over
-# scope both (configs/sev_both.yaml) by the fixed MARE rule of experiments/compare_scope.py
-# (results/scope_comparison.json).
+#   [9]  = Bouchemal et al., "NG-SAC-M: Nash-guided SAC with migration for IoT healthcare",
+#          Computer Networks 287 (2026)
+#   ours = our own choice (not reported in [9])
+# Outputs go to results/sev/. Latencies and the severity factor are overridden by the fitted values in
+# results/sev/latency_calibration.json (experiments/calibrate_severity.py).
 
-setting: sev              # output folder: results/sev/                            ours, Step 2g/2h
+setting: sev              # output folder: results/sev/
 
 shift:
   T: 500                  # steps per shift, 1 step = 1 minute (~8.3 h)   [9] Sec. 5.2
@@ -20,7 +14,7 @@ shift:
   tau_max: 0.7            # clinical timeout in seconds (700 ms)           [9] Sec. 6.4
 
 patients:
-  P: 50                   # number of patients                             plan
+  P: 50                   # number of patients                             ours
   # Table 3 of [9]: mean and std of HR (bpm), SpO2 (%), SBP (mmHg)
   conditions:
     Normal:         {mu: [73.5, 97.8, 122], sd: [12, 1.2, 15]}
@@ -33,14 +27,12 @@ patients:
     RespDistress:   {mu: [102,  83.0, 132], sd: [14, 6.0, 16]}
   # correlations HR-SpO2, HR-SBP, SpO2-SBP                                  [9] Sec. 5.1
   corr: {hr_spo2: -0.304, hr_sbp: 0.081, spo2_sbp: -0.018}
-  complexity: [0.5, 1.5]  # computational complexity c ~ U[0.5, 1.5]       plan (D1)
-  # D10 (Step 2g): c = U[0.5, 1.5] x (1 + severity_a x HSS). Default only: the fitted value in
-  # results/sev/latency_calibration.json (experiments/calibrate_severity.py, jointly with
-  # l_loc and l_off, so the NG-SAC-M proxy's Urgent on-time rate is [9]'s 39.7 %, Table 13)
-  # overrides it once that file exists.
+  complexity: [0.5, 1.5]  # u_i ~ U[0.5, 1.5]                               ours
+  # c_i = u_i (1 + a HSS_i). Default only: the fitted a in results/sev/latency_calibration.json
+  # (fitted jointly with l_loc and l_off so that [9]'s Normal-scenario latencies and 39.7 % Urgent
+  # delivery are reproduced) overrides it.
   severity_a: 1.0
-  # Step 2h (ours): where the severity factor applies. both = local and offloaded complexity
-  # (Step 2g); offload = offloaded only, local latency uses the base U[0.5, 1.5] (see configs/sev_offload.yaml).
+  # where the severity factor applies: offload = offloaded processing only (local latency uses u_i)
   severity_scope: offload
 
 # Table 4 of [9]: target shares (%) of Urgent and Alert messages and of
@@ -54,27 +46,22 @@ scenarios:
 
 devices:
   N: 50                                                                   # [9] Table 5
-  # type: [share, battery mAh, CPU speed v, type code]                    [9] Sec. 3.3; shares plan
+  # type: [share, battery mAh, CPU speed v, type code]                    [9] Sec. 3.3; shares ours
   types:
     smartphone: {share: 0.3334, capacity_mah: 3000, cpu: 1.0, code: 0.0}
     tablet:     {share: 0.3333, capacity_mah: 5000, cpu: 1.5, code: 0.5}
     laptop:     {share: 0.3333, capacity_mah: 8000, cpu: 2.5, code: 1.0}
-  drain_pct_per_hour: 20.0      # for a 3000 mAh device, scaled by 3000/capacity   [9] Sec. 5.4; scaling plan
-  battery_init: [40, 100]       # initial battery % ~ U[40, 100]                   plan
-  storage_init: [20, 60]        # initial storage % ~ U[20, 60]                    plan
-  storage_per_local_task: 0.05  # storage % added per locally processed message    plan
+  drain_pct_per_hour: 20.0      # for a 3000 mAh device, scaled by 3000/capacity   [9] Sec. 5.4; scaling ours
+  battery_init: [40, 100]       # initial battery % ~ U[40, 100]                   ours
+  storage_init: [20, 60]        # initial storage % ~ U[20, 60]                    ours
+  storage_per_local_task: 0.05  # storage % added per locally processed message    ours
   conn_init: [70, 90]           # C0 ~ U[70, 90] %                                  [9] Eq. 14
   conn_min: [30, 50]            # Cmin ~ U[30, 50] %                                [9] Eq. 14
   conn_decay_start: 0.6         # decay starts at t/T = 0.6                         [9] Eq. 14
-  # [9] Eq. 14 blends C0 and Cmin with weight 0.05*delta. Taken literally,
-  # connectivity never drops below ~76%, so the "< 50%" failure never happens.
-  # 1.0 gives a full linear decay to Cmin. OPEN DECISION D7 (see README).
-  conn_decay_weight: 0.05
+  conn_decay_weight: 0.05       # weight of Cmin in the blend, 0.05 x delta         [9] Eq. 14
   weak: {battery_below: 20, storage_above: 80, conn_below: 50}   # [9] Sec. 3.3
-  # Methods without migration: does a dead handling device also drop the
-  # messages it would offload? false = only local processing needs a live
-  # device; this reproduces [9] Table 13 (priority rule 42.4 % / 76.5 %
-  # Urgent) far better than true. OPEN DECISION D9 (see README).
+  # Methods without migration: false = a dead handling device drops only the messages it would
+  # process locally; this reproduces [9] Table 13 (priority rule 42.4 % / 76.5 % Urgent).   ours
   dead_device_drops_offloaded: false
 
 migration:
@@ -85,20 +72,16 @@ migration:
 
 servers:
   latency_factor: [0.7, 0.85, 1.0, 1.2, 1.5]   # lambda_j                          [9] Sec. 3.4
-  capacity:       [3, 5, 8, 10, 12]            # c_j                               [9] Table 5
-  load_window: 10           # n_j = tasks sent to server j in the last 10 steps    plan
+  capacity:       [3, 5, 8, 10, 12]            # C_j                               [9] Table 5
+  load_window: 10           # n_j = tasks sent to server j in the last 10 steps    ours
   congestion: 0.2           # (1 + 0.2 n_j)                                        [9] Eq. 5
 
 energy:
   e_loc: 5.0                # local processing energy (mJ)                         [9] Table 5
   e_server: 0.8             # E_j for every server (mJ)                            [9] Table 5
 
-# Base latencies (seconds). They are not reported in [9]. They are fitted by
-# experiments/calibrate_latency.py and written to results/latency_calibration.json,
-# (results/sev/ for this setting, fitted by experiments/calibrate_severity.py)
-# which overrides these defaults when it exists (decision D2, revised in Step 2e:
-# l_loc -> No Offloading 0.834 s; l_off -> NG-SAC-M proxy 0.62 s, [9] Table 6;
-# the priority rule's 0.768 s is a check only).
+# Base latencies (seconds), not reported in [9]. Defaults only: the values fitted by
+# experiments/calibrate_severity.py (results/sev/latency_calibration.json) override them.
 latency:
   l_loc: 1.2
   l_off: 0.5
@@ -116,8 +99,8 @@ hss:                        # [9] Eqs. 2-3
   thresholds: [0.3, 0.7]
 
 ngsac:                      # NG-SAC-M hyperparameters, [9] Table 5 and Sec. 5.2
-  # Hidden layer sizes (D6). Actor and migration net: [9] Sec. 4.4
-  # (16-256-256-128-6 and 16-64-32-2). Critics: [9] does not give them; 2 x 256 (ours).
+  # Actor and migration net: [9] Sec. 4.4 (16-256-256-128-6 and 16-64-32-2).
+  # Critics: not given in [9]; 2 x 256 (ours).
   actor_hidden: [256, 256, 128]
   critic_hidden: [256, 256]
   mig_hidden: [64, 32]
@@ -125,7 +108,7 @@ ngsac:                      # NG-SAC-M hyperparameters, [9] Table 5 and Sec. 5.2
   batch: 512
   buffer: 200000
   utd: 4                    # gradient updates per environment step
-  warmup: 512               # random actions, no migration, before learning starts ([9] Sec. 5.2: 512 before the first update; random actions = ours: standard SAC warm-up)
+  warmup: 512               # [9] Sec. 5.2: 512 steps before the first update; random actions during warm-up (ours)
   gamma: 0.99
   tau: 0.005
   alpha: 0.2                # fixed entropy temperature
@@ -136,56 +119,41 @@ ngsac:                      # NG-SAC-M hyperparameters, [9] Table 5 and Sec. 5.2
   mig_battery_below: 30     # migration label, [9] Eq. 12
   mig_conn_below: 50
   phi_scale: 0.05           # Phi is divided by 20 before it enters the critic (ours)
-  episodes: 300             # 300 x 500 steps; scenario cycles every episode (D3)
-  scenario_cycle: [Normal, FluOutbreak, COVIDWave, MassCasualty]
+  episodes: 300             # 300 x 500 steps
+  scenario_cycle: [Normal, FluOutbreak, COVIDWave, MassCasualty]   # one scenario per episode, cycling (ours)
 
-static_penalty:             # static fairness penalty baseline, plan section 13.2 (D4)
+static_penalty:             # static fairness penalty baseline (reward/static_penalty.py)
   # F_static = -beta * w_k for every late message (late or not delivered)
-  weights: {Informative: 0.25, Alert: 0.5, Urgent: 1.0}   # fixed class weights, plan section 13.2
-  beta: 0.1                 # default; beta is selected on validation seeds 100-109 (plan); override with --beta
-  beta_grid: [0.05, 0.1, 0.2, 0.5]                         # plan section 3 / Step C (same grid as beta)
+  weights: {Informative: 0.25, Alert: 0.5, Urgent: 1.0}   # fixed class weights w_k        ours
+  beta: 0.1                 # default; the value chosen on validation (0.2, results/sev/beta_static_penalty.json) is passed with --beta
+  beta_grid: [0.05, 0.1, 0.2, 0.5]
 
-shap_reward:                # F_SHAP and ablations V1-V3, plan section 12-13 (Step C), D12; reward/shap_reward.py
-  # F = -beta * kappa * (1 - q_k) * g(x) for late messages; kappa and the feature selection come
-  # from <results>/shap_selection.json (experiments/shap_select.py, Step B)
-  beta: 0.1                 # default; beta is selected on validation seeds 100-109 (plan); override with --beta
-  window: 200               # q_k = on-time share of the last 200 class-k messages                   plan section 3
-  v2_seed: 0                # fixed seed of V2's random feature per class (drawn in Step B)        ours
+act_reward:                 # SHAP-guided reward ours_act, paper Eq. (10) (reward/act_reward.py)
+  # kappa, gamma_k, per-server load stats and the targets come from results/sev/shap_selection_act.json
+  # (experiments/act_select.py)
+  beta: 0.2                 # chosen on validation seeds 100-109 (results/sev/beta_ours_act.json)
+  window: 200               # q_k = on-time share of the last 200 class-k messages                    ours
 
-act_reward:                 # D15 ours_act / v1_act / v2_act, D16 ours_act_lag (Nov 16); reward/act_reward.py
-  # F = -beta * kappa * w_k * (1 - q_k) * (1 + gamma_k * g) for late messages; q_k vs the parity targets (D14);
-  # gamma_k, per-server load stats, kappa, E_ref from <results>/shap_selection_act.json (experiments/act_select.py)
-  beta: 0.2                 # screen grid 0.2 / 0.5 / 1.0 (Nov 16); override with --beta   D15
-  window: 200               # q_k window, same as shap_reward.window                                   plan section 3
-  v2_seed: 0                # fixed seed of v2_act's random non-server feature per class                D15
-  eta: 0.05                 # ours_act_lag step size, override with --eta (screen 0.05 / 0.2)          D16
-  lag_beta0: 0.2            # start value of beta_s per scenario                                         D16
-  lag_beta_max: 2.0         # beta_s clipped to [0, 2]                                                   D16
-  lag_energy_tol: 0.10      # energy margin: penalise E_ep / E_ref above 1.10                            D16
-  con_eta: 0.1              # ours_act_q_con step size of lambda_s, override with --eta                 D19
-  con_lambda0: 0.0          # start value of lambda_s per scenario                                       D19
-  con_lambda_max: 5.0       # lambda_s clipped to [0, 5]                                                 D19
-  con_energy_tol: 0.10      # energy budget: lambda_s rises while E_ep / E_ref > 1.10                    D19
+shap_reward:                # earlier SHAP-guided terms ours / ours_ctrl (reward/shap_reward.py)
+  beta: 0.1                 # default; override with --beta
+  window: 200               # q_k window                                                               ours
 
-sgds:                       # D20 SGDS shield over a frozen base policy (main setting only); agents/sgds.py
-  # Settings read by agents.sgds.SGDSPolicy.from_config and experiments/sgds_run.py (command-line flags override).
-  trigger: noinv            # targets of the shield's q_k: noinv (D17, primary for test2), frozen or parity
-  rho_min: 0.5              # SHAP weight above which a server is reserved; chosen on validation (sgds_select)  D20
-  e_budget: 1.10            # running mean energy <= 1.10 x E_ref (NG-SAC-M validation); chosen on validation  D20
-  l_budget: 1.10            # running mean latency <= 1.10 x L_ref (NG-SAC-M validation); chosen on validation  D20
-  hard_budget: false        # false = D20: the base action is never budget-blocked (budget limits overrides only);
-                            # true = also check the base action against the budget (option, not used in results)
-  margin: 0.02              # s, safety margin on predicted latency vs tau_max; fixed, not tuned               D20
-  window: 200               # q_k window (last 200 class-k messages per shift), as agents/q_obs (D18)  plan section 3
-  min_count: 10             # fewer messages in the window = below target; fixed, not tuned                    D20
-  local_rule: AU            # local rescue only for Alert/Urgent below target; fixed, not tuned                D20
-  rho_seed: 0               # fixed seed of the "random" ablation's permutation of SHAP weights (~ V2)         D20
-  fit_seeds: [0, 1, 2]      # NG-SAC-M seeds whose validation logs fit the completion-time model and E_ref/L_ref  D20
-  rho_grid: [0.3, 0.5, 0.7]       # validation grid for rho_min (experiments/sgds_select.py)                   D20
-  budget_grid: [1.05, 1.08, 1.10] # validation grid for e_budget = l_budget                                    D20
+sgds:                       # SGDS shield over a frozen base policy (agents/sgds.py)
+  trigger: noinv            # targets of the shield's q_k: noinv (primary), frozen or parity
+  rho_min: 0.5              # SHAP weight above which a server is reserved; chosen on validation
+  e_budget: 1.10            # running mean energy <= 1.10 x E_ref (NG-SAC-M validation); chosen on validation
+  l_budget: 1.10            # running mean latency <= 1.10 x L_ref (NG-SAC-M validation); chosen on validation
+  hard_budget: false        # false: the base action is never budget-blocked (the budget limits overrides only)
+  margin: 0.02              # s, safety margin on predicted latency vs tau_max; fixed
+  window: 200               # q_k window (last 200 class-k messages per shift)
+  min_count: 10             # fewer messages in the window = below target; fixed
+  local_rule: AU            # local fallback only for Alert/Urgent below target; fixed
+  rho_seed: 0               # seed of the "shuffled SHAP weights" ablation
+  fit_seeds: [0, 1, 2]      # NG-SAC-M seeds whose validation logs fit the latency model and E_ref/L_ref
+  rho_grid: [0.3, 0.5, 0.7]       # validation grid for rho_min (experiments/sgds_select.py)
+  budget_grid: [1.05, 1.08, 1.10] # validation grid for e_budget = l_budget
 
-outage:                     # D21 unseen stress test (pre-registered, Nov 18); used ONLY by scenarios named
-                            # "<base>+Outage" (env/hospital_env.py split_scenario); every other scenario is unchanged
+outage:                     # server-outage stress test; used only by scenarios named "<base>+Outage"
   server: 1                 # server 1 (action 1, load_s1) is down
   start: 167                # first step of the outage (0-indexed steps of the 500-step shift)
   end: 333                  # last step of the outage (inclusive): the middle third of the shift

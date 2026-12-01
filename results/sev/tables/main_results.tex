@@ -1,0 +1,18 @@
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{Main results on test2 (seeds 200-229, 30 runs per training seed), mean over the four scenarios; mean $\pm$ std over training seeds; best of the main methods in bold (higher is better for $D_k$, MDR, CTFI; lower for inversions and the energy/latency ratios vs NG-SAC-M).}
+\label{tab:main}
+\begin{tabular}{lcccccccc}
+\toprule
+Method (seeds) & $D_I$ & $D_A$ & $D_U$ & MDR & CTFI & Inv. & $E/E_0$ & $L/L_0$ \\
+\midrule
+NG-SAC-M (5) & 0.829 $\pm$ 0.008 & 0.658 $\pm$ 0.008 & 0.479 $\pm$ 0.006 & 0.694 $\pm$ 0.006 & 0.555 $\pm$ 0.008 & 2.00 $\pm$ 0.00 & 1.000 $\pm$ 0.013 & 1.000 $\pm$ 0.008 \\
+Priority rule (1) & 0.299 & 0.712 & 0.579 & 0.462 & 0.331 & \textbf{1.00} & 1.787 & 1.214 \\
+Static penalty (5) & \textbf{0.846 $\pm$ 0.007} & 0.708 $\pm$ 0.011 & 0.561 $\pm$ 0.019 & 0.734 $\pm$ 0.003 & 0.664 $\pm$ 0.025 & 2.00 $\pm$ 0.00 & 0.997 $\pm$ 0.009 & 0.966 $\pm$ 0.005 \\
+SHAP reward (5) & 0.838 $\pm$ 0.026 & 0.708 $\pm$ 0.005 & 0.562 $\pm$ 0.018 & 0.732 $\pm$ 0.008 & 0.666 $\pm$ 0.024 & 2.00 $\pm$ 0.00 & \textbf{0.985 $\pm$ 0.021} & \textbf{0.962 $\pm$ 0.008} \\
+SGDS (5) & 0.842 $\pm$ 0.002 & \textbf{0.820 $\pm$ 0.002} & \textbf{0.800 $\pm$ 0.001} & \textbf{0.829 $\pm$ 0.001} & \textbf{0.970 $\pm$ 0.001} & 2.00 $\pm$ 0.00 & 1.003 $\pm$ 0.001 & 0.992 $\pm$ 0.001 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\parbox{\linewidth}{\scriptsize CTFI under the no-inversion targets. Priority rule: deterministic, 1 seed.}
+\end{table*}

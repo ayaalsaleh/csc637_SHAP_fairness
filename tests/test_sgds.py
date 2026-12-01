@@ -1,8 +1,7 @@
-"""Tests for SGDS (D20): agents/sgds.py, agents/sgds_model.py, experiments/sgds_run.py, sgds_stats.py.
+"""Tests for SGDS: agents/sgds.py, agents/sgds_model.py, experiments/sgds_run.py, sgds_stats.py.
 
-Moved from shap_shield/test_sgds.py (refactor, Nov 18) plus: equivalence with the pre-refactor shap_shield code
-(golden actions in tests/data/sgds_golden.json, made by the old code before it was replaced), hard_budget,
-the local-replacement rule, and the config section.
+Includes a regression check against saved actions (tests/data/sgds_golden.json), hard_budget, the
+local-replacement rule, and the config section.
 """
 import hashlib
 import json
@@ -12,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from agents.sgds import CLASSES, DEFAULTS, PriorityBase, SGDSPolicy, msg_class, shap_rho
+from agents.sgds import CLASSES, DEFAULTS, RANK, SGDSPolicy, msg_class, shap_rho
 from agents.sgds_model import IDX, LOADS, CompletionModel, check, true_latency
 from env import FEATURES, HospitalEnv, load_config
 from experiments.runner import evaluate, run_shift
@@ -24,6 +23,21 @@ GOLDEN = Path(__file__).resolve().parent / "data" / "sgds_golden.json"
 need = pytest.mark.skipif(not ((RES / "latency_model.json").exists() and (RES / "refs.json").exists()
                                and (SEV / "shap_selection_act.json").exists()),
                           reason="needs results/sev/sgds/latency_model.json, refs.json (python -m experiments.sgds_run)")
+
+
+class PriorityBase:
+    """Training-free base policy for the tests: the priority rule (Alert and Urgent to the least-loaded server
+    by n_j / c_j, Informative local), read from the observation, host mode without learned migration."""
+    mode = "host"
+    name = "priority_rule"
+
+    def migrate(self, obs):
+        return False
+
+    def act(self, obs, env=None):
+        if RANK[msg_class(obs)] >= 1:
+            return int(np.argmin(np.asarray(obs)[[IDX[f] for f in LOADS]])) + 1
+        return 0
 
 
 @pytest.fixture(scope="module")
@@ -48,7 +62,7 @@ def shift(parts, pol, seed=200, sc="MassCasualty"):
 
 
 def test_feature_lookups_match_env_order():
-    """Name lookups replace the old hard-coded indices obs[5], obs[8:13], ... (refactor)."""
+    """Feature-name lookups match the environment's observation order."""
     assert IDX["msg_class"] == 5 and [IDX[f] for f in LOADS] == [8, 9, 10, 11, 12]
     assert IDX["msg_complexity"] == 6 and IDX["msg_hss"] == 7 and IDX["host_cpu"] == 3
     assert len(FEATURES) == 16
@@ -58,8 +72,8 @@ def test_feature_lookups_match_env_order():
         assert msg_class(obs) == k
 
 
-def test_config_section_matches_d20():
-    """configs/sev.yaml sgds: holds the validation-selected D20 settings and the default behaviour."""
+def test_config_section_matches_selection():
+    """configs/sev.yaml sgds: holds the validation-selected settings and the default behaviour."""
     sg = load_config(ROOT / "configs" / "sev.yaml")["sgds"]
     assert (sg["rho_min"], sg["e_budget"], sg["l_budget"]) == (0.5, 1.10, 1.10)
     assert sg["hard_budget"] is False and sg["trigger"] == "noinv" and sg["local_rule"] == "AU"
@@ -153,7 +167,7 @@ def _state(pol, sc="Normal"):
 
 @need
 def test_local_base_action_replaced_when_server_on_time(parts):
-    """D20 (documented): in the priced variants a local a0 is replaced when a server is predicted on time."""
+    """In the priced variants a local a0 is replaced when a server is predicted on time."""
     pol = make(parts, "final", base=_Fixed(0))
     obs = _state(pol)
     lat, _, extra = pol.cm.predict(obs, False)
@@ -167,7 +181,7 @@ def test_local_base_action_replaced_when_server_on_time(parts):
 
 @need
 def test_hard_budget_option(parts):
-    """hard_budget False (default, D20): a0 is never budget-blocked; True: a0 is checked like any action."""
+    """hard_budget False (default): a0 is never budget-blocked; True: a0 is checked like any action."""
     assert make(parts, "final").hard_budget is False
     for hard, expect_local in ((False, True), (True, False)):
         pol = make(parts, "minimal", base=_Fixed(0), hard_budget=hard)
@@ -209,10 +223,9 @@ def test_counterfactual_latency_and_model_check(parts):
 @need
 @pytest.mark.skipif(not (GOLDEN.exists() and (SEV / "runs" / "ngsac_m_seed0" / "model.pt").exists()),
                     reason="needs tests/data/sgds_golden.json and results/sev/runs/ngsac_m_seed0/model.pt")
-def test_equivalence_with_shap_shield(parts):
-    """Refactor check (Nov 18): the new code gives exactly the old shap_shield actions, on-time count, energy and
-    shield counters on a few validation shifts (every variant, NG-SAC-M seed 0; priority base; noise 0.05).
-    The full validation set (seeds 100-109, NG-SAC-M seeds 0-2) was checked once: 0 mismatches."""
+def test_regression_golden_actions(parts):
+    """The shield gives exactly the saved actions, on-time count, energy and shield counters on a few validation
+    shifts (every variant, NG-SAC-M seed 0; priority base; noise 0.05)."""
     from experiments.sgds_run import load_agent
     g = json.loads(GOLDEN.read_text())
     cfg = parts[0]
@@ -228,12 +241,12 @@ def test_equivalence_with_shap_shield(parts):
         got = (hashlib.sha256(a.tobytes()).hexdigest(), int(df["on_time"].sum()), pol.stats)
         if got != (c["actions_sha256"], c["on_time"], c["stats"]) or df["energy"].sum() != pytest.approx(c["energy_sum"], abs=1e-9):
             bad.append((c["base"], c["variant"], c["scenario"], c["noise"]))
-    assert not bad, f"mismatch vs shap_shield: {bad}"
+    assert not bad, f"mismatch vs saved actions: {bad}"
 
 
 def test_compare_all_seeds_and_families(tmp_path):
-    """Fair comparison (Nov 18): a --compare prefix collects every <prefix>_seed<s> with model.pt (no screen
-    folders), an exact folder name still works, and 100-episode screens get their own stats family."""
+    """A --compare prefix collects every <prefix>_seed<s> with model.pt (no screen folders), an exact folder
+    name still works, and runs shorter than 300 episodes get their own stats family."""
     import experiments.sgds_run as run
     from experiments.sgds_stats import family_of
     runs = tmp_path / "runs"
@@ -248,11 +261,11 @@ def test_compare_all_seeds_and_families(tmp_path):
     assert "static_penalty_b0.2" in run.DEFAULT_COMPARE and "ours_act_b0.2" in run.DEFAULT_COMPARE
     assert run.COMPARE_SEEDS == [0, 1, 2, 3, 4]
     assert family_of("NG-SAC-M") == "a" and family_of("SGDS-random") == "c"
-    assert family_of("ours_act_b0.2") == "b" and family_of("ours_act_q_con_b0.2_eta0.1(100ep)") == "v"
+    assert family_of("ours_act_b0.2") == "b" and family_of("ours_act_b0.2(100ep)") == "v"
 
 
 def test_cli_settings_precedence():
-    """Command line > configs/sev.yaml sgds: (D20 values); --hard-budget only when given."""
+    """Command line > configs/sev.yaml sgds:; --hard-budget only when given."""
     import experiments.sgds_run as run
     cfg = load_config(ROOT / "configs" / "sev.yaml")
     st = run.shield_settings(run.build_parser().parse_args([]), cfg)

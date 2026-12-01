@@ -1,14 +1,14 @@
-"""D21 ServerOutage: pre-registered, unseen stress test of existing models (ours, Nov 18). No training, no tuning.
+"""Server-outage stress test of the trained models (an event not seen in training). No training, no tuning.
 
-D21 (fixed before any result): "unseen stress test: server 1 down for steps 167-333 of the shift; tasks sent to
-it while down are undelivered; its observed load ratio is 1.0 while down; class mixes of Normal and MassCasualty;
-evaluated on test2 seeds 200-229 with trained models and validation-chosen settings, no retraining or retuning".
+Server 1 is down for steps 167-333 of the shift (the middle third); tasks sent to it while down are
+undelivered and its observed load ratio is 1.0 while down. Class mixes of Normal and MassCasualty, test2 seeds
+200-229, trained models and validation-chosen settings, fixed before any result.
 
 Scenarios "Normal+Outage" and "MassCasualty+Outage" = the class mix and arrivals of Normal / MassCasualty plus
-the outage of configs/sev.yaml `outage:` (env/hospital_env.py split_scenario; opt-in, every other scenario is
+the outage of configs/sev.yaml `outage:` (env/hospital_env.py split_scenario; every other scenario is
 unchanged). Methods (all trained seeds): NG-SAC-M (0-4), static_penalty_b0.2 (0-4), ours_act_b0.2 (0-4), the
 priority rule, SGDS-final / SGDS-random / SGDS-speed over NG-SAC-M (0-4). SGDS keeps its completion-time model
-(results/sev/sgds/latency_model.json, NOT refitted), refs and settings (configs/sev.yaml sgds:); its targets and
+(results/sev/sgds/latency_model.json, not refitted), refs and settings (configs/sev.yaml sgds:); its targets and
 E_ref/L_ref are those of the matching base scenario (BaseScenario wrapper; the policies are not changed).
 
 Without-outage numbers: the saved test2 per-run files (sgds/per_run_test2_r30_final.csv, _compare.csv). The
@@ -18,12 +18,12 @@ and as a reproduction check of those saved files (reported by --analyze).
   python -m experiments.outage --group ngsac                 (NG-SAC-M seeds 0-4)
   python -m experiments.outage --group sgds --seeds 0 1      (SGDS variants; split by seeds to run in parallel)
   python -m experiments.outage --group compare               (static penalty, ours_act, priority rule)
-  python -m experiments.outage --analyze                     (summary, tests, figure input; seconds)
+  python -m experiments.outage --analyze                     (summary and tests; seconds)
 Outputs in results/sev/outage/: parts/ (per-run rows and shield counters of each group run), per_run.csv,
 seed_level.csv, summary.csv, tests.csv, shield_stats.csv, config.json.
 
 Tests (two-sided, alpha 0.05; Holm-Bonferroni within comparison x method x metric over the 2 scenarios, as
-experiments/sgds_stats.py): Welch t-test on seed means (D5); paired Wilcoxon signed-rank on shifts.
+experiments/sgds_stats.py): Welch t-test on seed means; paired Wilcoxon signed-rank on shifts.
   vs_ngsac     method vs NG-SAC-M in the same outage scenario. Pairs = (training seed, eval seed) when both
                have the same seeds (SGDS on NG-SAC-M seed s sees exactly NG-SAC-M's shifts; static penalty and
                ours_act seed s use the same eval seeds), else eval seed with the method's mean over its seeds.
@@ -32,7 +32,6 @@ experiments/sgds_stats.py): Welch t-test on seed means (D5); paired Wilcoxon sig
 import argparse
 import json
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,17 +39,17 @@ import pandas as pd
 from agents.rules import PriorityRule
 from env import load_config
 from env.hospital_env import split_scenario
-from experiments.analyze import holm, welch
+from experiments.stats import holm, welch
 from experiments.runner import SPLITS, evaluate
 from experiments.sgds_run import CONFIG, load_agent, load_inputs, make_policy, paths, per_run, shield_settings
 from experiments.sgds_stats import paired
 from fairness.metrics import CLASSES, ctfi, inversions
 
-OUT_SCEN = ("Normal+Outage", "MassCasualty+Outage")          # D21
+OUT_SCEN = ("Normal+Outage", "MassCasualty+Outage")
 BASE_SCEN = tuple(split_scenario(s)[0] for s in OUT_SCEN)    # Normal, MassCasualty
-SEEDS = (0, 1, 2, 3, 4)                                      # all trained seeds (D20 test2 protocol)
-COMPARE = ("static_penalty_b0.2", "ours_act_b0.2")           # D20 test2 competitors (validation-chosen beta)
-SGDS_VARIANTS = ("final", "random", "speed")                 # SGDS + its two SHAP ablations (D20)
+SEEDS = (0, 1, 2, 3, 4)                                      # all trained seeds
+COMPARE = ("static_penalty_b0.2", "ours_act_b0.2")           # competitors (validation-chosen beta)
+SGDS_VARIANTS = ("final", "random", "speed")                 # SGDS + its two SHAP ablations
 METHODS = ["NG-SAC-M", "priority_rule", "static_penalty_b0.2", "ours_act_b0.2",
            "SGDS-final", "SGDS-random", "SGDS-speed"]
 SAVED = ("per_run_test2_r30_final.csv", "per_run_test2_r30_compare.csv")   # without-outage test2 runs
@@ -58,7 +57,7 @@ METRICS = ["D_I", "D_A", "D_U", "MDR", "CTFI_noinv", "energy", "latency", "guard
 
 
 class BaseScenario:
-    """Policy wrapper (ours, D21): gives the policy the BASE scenario name at start_shift ("Normal+Outage" ->
+    """Policy wrapper: gives the policy the BASE scenario name at start_shift ("Normal+Outage" ->
     "Normal"), so SGDS uses its Normal targets and E_ref/L_ref unchanged; everything else is the policy's own."""
 
     def __init__(self, policy):
@@ -73,7 +72,7 @@ class BaseScenario:
 
 
 def outage_cols(logs, cfg):
-    """Per shift (ours, D21 diagnostics): outage_drop_pct = % of messages lost at the down server; srv1_pct_down
+    """Per shift: outage_drop_pct = % of messages lost at the down server; srv1_pct_down
     = % of messages in the outage window sent to that server."""
     o = cfg["outage"]
     rows = []
@@ -145,7 +144,7 @@ def analyze(cfg):
     """Combine the parts with the saved without-outage runs; write summary, tests, seed_level, per_run."""
     sev, sg = paths(cfg)
     od = sev / "outage"
-    theta = json.loads((sev / "theta_noinv.json").read_text())["theta"]          # D17
+    theta = json.loads((sev / "theta_noinv.json").read_text())["theta"]
     parts = sorted((od / "parts").glob("per_run_*.csv"))
     new = pd.concat([pd.read_csv(f) for f in parts], ignore_index=True)
     new = new.drop_duplicates(["method", "seed", "scenario", "run"])
@@ -242,7 +241,7 @@ def analyze(cfg):
                 tests.loc[idx, f"{col}_holm"] = h
     tests.to_csv(od / "tests.csv", index=False)
     (od / "config.json").write_text(json.dumps({
-        "decision": "D21", "outage": cfg["outage"], "scenarios": list(OUT_SCEN), "split": "test2",
+        "outage": cfg["outage"], "scenarios": list(OUT_SCEN), "split": "test2",
         "eval_seeds": list(SPLITS["test2"]), "theta": "theta_noinv.json (base scenario)",
         "sgds_settings": shield_settings(argparse.Namespace(), cfg), "parts": [f.name for f in parts],
         "without_outage_from": list(SAVED), "reproduction_check": repro}, indent=2))
@@ -279,7 +278,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     if not cfg.get("outage"):
-        raise SystemExit("the config has no outage: section (D21)")
+        raise SystemExit("the config has no outage: section")
     if args.group:
         run_group(args, cfg)
     if args.analyze:

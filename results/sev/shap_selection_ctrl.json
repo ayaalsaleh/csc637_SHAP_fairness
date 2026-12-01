@@ -1,6 +1,4 @@
 {
-  "step": "B (D13: --candidates ctrl)",
-  "plan": "plan section 12; D11 (theta), D12 (kappa), D13 (ctrl candidates)",
   "setting": "sev",
   "date": "2026-11-14",
   "git_commit": "2e33da4",
@@ -19,13 +17,13 @@
     "load_s4",
     "load_s5"
   ],
-  "candidates_rule": "D13 (Nov 14): F*_k only among the server-load features, the part of the state the offloading action can change",
+  "candidates_rule": "F*_k only among the server-load features, the part of the state the offloading action can change",
   "phi_source": [
     "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed0.parquet",
     "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed1.parquet",
     "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed2.parquet"
   ],
-  "phi_note": "SHAP values reused from the full Step B run (no new SHAP run)",
+  "phi_note": "SHAP values reused from the full SHAP run (no new SHAP run)",
   "top": 3,
   "min_seeds": 2,
   "excluded_constant_in_class": [
@@ -118,7 +116,7 @@
       ]
     }
   },
-  "kappa_rule": "D12 (revised Nov 13), same as shap_selection.json, with the ctrl selection",
+  "kappa_rule": "same as shap_selection.json, with the ctrl selection",
   "classes": {
     "Informative": {
       "features": [

@@ -29,9 +29,9 @@ class PriorityRule:
 class NGSACProxy:
     """CALIBRATION ONLY: a training-free stand-in for NG-SAC-M's offloading pattern.
 
-    Used by experiments/calibrate_latency.py to fit l_off (decision D2, revised
-    in Step 2e) and reported next to [9]'s NG-SAC-M row as a check. It is NOT
-    a baseline and is never used for theta_k or any comparison.
+    Used by experiments/calibrate_severity.py to fit the base latencies and the
+    severity factor to [9]'s NG-SAC-M row. It is not a baseline and is never
+    used for theta_k or any comparison.
       - local with probability 0.113, else offload: [9] Table 6 offload share
         (88.7 %);
       - the server is drawn uniformly from the 5 servers (ours: matches the
@@ -54,10 +54,10 @@ class NGSACProxy:
 
 
 class EarliestFinish:
-    """DIAGNOSTIC ONLY (ours, Nov 16; experiments/bounds.py): each message goes to the option with
-    the smallest latency given the current state, computed with the env's own latency formulas:
-    local l_loc * c_local / cpu_h ([9] Eq. 3 form, Step 2h scope) or server j's latency(j, c, l_off)
-    ([9] Eq. 5 with the queueing rule, plan 12.5). Class-blind and energy-blind; ties -> lowest
+    """DIAGNOSTIC ONLY (experiments/bounds.py): each message goes to the option with the smallest
+    latency given the current state, computed with the env's own latency formulas: local
+    l_loc * c_local / cpu_h or server j's latency(j, c, l_off) ([9] Eq. 5 with the queueing delay
+    Q_j). Class-blind and energy-blind; ties -> lowest
     action. Host mode (one host, migration only when the env forces it for a weak host), so it
     handles messages like NG-SAC-M. Not a baseline; never used for theta, beta or a test."""
     name = "earliest_finish"
@@ -65,7 +65,7 @@ class EarliestFinish:
 
     def act(self, obs, env):
         m, h = env.msg, env.handler
-        # a dead host drops local tasks (D9), so local is not an option there
+        # a dead host drops local tasks, so local is not an option there
         lat = [env.cfg["latency"]["l_loc"] * m["complexity_local"] / env.devices.cpu[h]
                if h is not None and env.devices.alive[h] else np.inf]
         lat += [env.servers.latency(j, m["complexity"], env.cfg["latency"]["l_off"])

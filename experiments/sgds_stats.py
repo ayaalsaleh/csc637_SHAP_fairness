@@ -1,21 +1,20 @@
-"""Final statistics for SGDS on the test2 split (plan section 3 statistics, D5; criteria fixed before running).
+"""Final statistics on the test2 split: summary, tests and success criteria (criteria fixed before running).
 
-Moved from shap_shield/stats.py (refactor, Nov 18); same tests and criteria, new folder (results/sev/sgds/).
 Reads one or more per_run_<tag>.csv files written by experiments.sgds_run (same split), and writes
 final_summary.csv (mean +- std over seed means), final_tests.csv and final_criteria.csv.
 
-Tests (two-sided, alpha 0.05, Holm-Bonferroni within each family x metric over the 4 scenarios + overall):
-  primary   Welch t-test on seed means (D5, as experiments/analyze.py).
-  secondary paired Wilcoxon signed-rank on runs, for pairs that see the SAME shifts: SGDS vs its own base
-            policy and vs its ablations (same base seed and eval seed). Other methods: Welch on runs.
-Families: (a) SGDS vs NG-SAC-M; (b) SGDS vs the other methods (static penalty, ours_act, ours_act_q,
-priority rule, v1_act, v2_act; all trained seeds); (c) SGDS vs its ablations (rescue, minimal, uniform, random,
-speed); (v) screen variants (100-episode runs, label "(<n>ep)", e.g. ours_act_q_con): reported, own family.
-Criteria (README "Success criteria", plan section 5; fixed before running): D_U and CTFI (noinv, D17 primary for test2) significantly
-higher than NG-SAC-M; energy and latency within +10 %; device and patient guardrails no more than 5 %
-below NG-SAC-M; checked per scenario.
+Tests (two-sided, alpha 0.05, Holm-Bonferroni within each family x compared method x metric over the
+4 scenarios + overall):
+  primary   Welch t-test on seed means.
+  secondary paired Wilcoxon signed-rank on runs, for pairs that see the same shifts: SGDS vs NG-SAC-M and
+            vs its ablations (same base seed and eval seed). Other methods: Welch on runs.
+Families: (a) SGDS vs NG-SAC-M; (b) SGDS vs the other methods (static penalty, SHAP-guided reward,
+priority rule; all trained seeds); (c) SGDS vs its ablations (rescue, minimal, uniform, random, speed);
+(v) runs trained for fewer than 300 episodes (label "(<n>ep)"), own family.
+Criteria (paper Eq. 6): D_U and CTFI (no-inversion targets) significantly higher than NG-SAC-M; energy and
+latency within +10 %; device and patient guardrails no more than 5 % below NG-SAC-M; checked per scenario.
 
-  python -m experiments.sgds_stats --tags test2_r30_final test2_r30_base
+  python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_noise05 test2_r30_noise10
 """
 import argparse
 import json
@@ -25,7 +24,7 @@ import pandas as pd
 from scipy import stats
 
 from env import load_config
-from experiments.analyze import holm, welch
+from experiments.stats import holm, welch
 from experiments.sgds_run import CONFIG, TARGETS, paths, seed_level
 from fairness.metrics import CLASSES, ctfi
 
@@ -36,7 +35,7 @@ ABLATIONS = ("SGDS-rescue", "SGDS-minimal", "SGDS-uniform", "SGDS-random", "SGDS
 
 
 def add_run_ctfi(pr, thetas):
-    """Run-level CTFI under every target set (secondary tests, D5)."""
+    """Run-level CTFI under every target set (secondary tests)."""
     for name, th in thetas.items():
         pr[f"CTFI_{name}"] = [ctfi({k: r[f"D_{k[0]}"] for k in CLASSES}, th[r["scenario"]])[0]
                               for _, r in pr.iterrows()]
@@ -59,7 +58,7 @@ def paired(a, b):
 
 
 def family_of(m):
-    """a = NG-SAC-M, c = SGDS ablations, v = unfinished screen variants ("(100ep)"), b = other methods."""
+    """a = NG-SAC-M, c = SGDS ablations, v = runs shorter than 300 episodes ("(100ep)"), b = other methods."""
     if m == BASE:
         return "a"
     if m in ABLATIONS or m.startswith("SGDS-"):
@@ -71,7 +70,7 @@ def main(argv=None):
     """Summary, tests and criteria from per_run_<tag>.csv files (module docstring)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(CONFIG))
-    ap.add_argument("--tags", nargs="+", required=True, help="e.g. test2_r30_final test2_r30_base")
+    ap.add_argument("--tags", nargs="+", required=True, help="e.g. test2_r30_final test2_r30_compare")
     ap.add_argument("--final", default=FINAL)
     args = ap.parse_args(argv)
     SEV, OUT = paths(load_config(args.config))

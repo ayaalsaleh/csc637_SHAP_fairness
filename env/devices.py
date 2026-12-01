@@ -2,7 +2,7 @@
 
 Source: NG-SAC-M [9] Sec. 3.3 (types, weak-device rule), Eq. 4 (utility),
 Eq. 14 (connectivity profile), Sec. 5.4 (20 %/h drain). Type shares,
-initial ranges and capacity scaling of the drain are our choices (plan 12.3).
+initial ranges and capacity scaling of the drain are our choices.
 """
 import numpy as np
 
@@ -76,7 +76,7 @@ class Devices:
         return int(rng.choice(top))
 
     def features(self, i):
-        """Five host features scaled to [0, 1] (plan 12.7)."""
+        """Five host features scaled to [0, 1]."""
         return [self.battery[i] / 100, self.storage[i] / 100, self.conn[i] / 100,
                 self.cpu[i] / 2.5, self.type_code[i]]
 

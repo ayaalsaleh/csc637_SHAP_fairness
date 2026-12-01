@@ -1,32 +1,22 @@
-"""SHAP-guided fairness term F_SHAP and ablations V1-V3 (plan section 12-13, Step C; D12).
+"""First SHAP-guided reward term (feature-deviation form) and its server-load variant.
 
-For a LATE message i of class k (not delivered within tau_max) in scenario s:
+These are the two reward terms tried before the final SHAP-guided reward (reward/act_reward.py).
+For a late message i of class k in scenario s:
 
-    F = -beta * kappa_v * (1 - q_k) * g_v(x_i)
+    F = -beta * kappa * (1 - q_k) * sum over f in F*_k of omega_kf |x_if - xbar_kf|
 
-  q_k   = min(share_k / theta_k[s], 1), share_k = on-time share of the last `window` (200)
-          class-k messages seen in training (plan section 3 / README "Method details");
-          theta = the frozen D11 targets (copied into shap_selection.json by Step B).
-          Ours: one window per (scenario, class), because theta_k is per scenario and the
-          scenario changes every episode (D3); the window includes the current message.
-  g_v   = the feature part (the ONLY thing that differs between the variants):
-          ours  sum over f in F*_k of omega_kf |x_if - xbar_kf|      (Step B selection)
-          v1    1                                  (constant feature factor: adaptive penalty alone)
-          v2    |x_if - xbar_kf| for one random feature f per class (fixed seed, drawn in Step B)
-          v3    (1/16) sum over all 16 features of |x_if - xbar_kf|   (all features, equal weights)
-  kappa_v = D12 strength match, fixed once in Step B from pi_0's validation logs:
-          mean static penalty per late message / mean unscaled term of variant v per late
-          message, both at beta = 1, over the same late messages: those of (scenario, class)
-          pairs where the term is active (q_k < 1 under the frozen theta; D12, revised Nov 13).
-          So every variant has the static penalty's mean strength per late message where it
-          acts on pi_0, and the same beta grid is used for all (D12).
+  q_k     = min(share_k / theta_k[s], 1), share_k = on-time share of the last `window` (200)
+            class-k messages of scenario s seen in training (one window per scenario and class).
+  F*_k    = the features selected from the SHAP analysis (experiments/shap_select.py), with weights
+            omega_kf and their mean value xbar_kf over on-time class-k messages.
+  kappa   = strength match: mean static penalty per late message / mean unscaled term per late
+            message, both at beta = 1, over the late validation messages of NG-SAC-M in the
+            (scenario, class) pairs below target.
 On-time messages get 0. x_if are the env's state features (rec["s_<feature>"]), in [0, 1].
 
-ours_ctrl (D13, revision after the Nov 14 validation screen; ours): the same term and feature part
-as ours, but F*_k is chosen only among the server-load features load_s1-load_s5 (CTRL_FEATURES),
-the part of the state the offloading action can change; features outside the agent's choice
-(battery, network) cannot steer it. Selection and its own kappa (D12 rule) are in
-shap_selection_ctrl.json (experiments.shap_select --candidates ctrl).
+ours      F*_k chosen among all state features (shap_selection.json).
+ours_ctrl F*_k chosen only among the server loads load_s1-load_s5, the part of the state the
+          offloading action can change (shap_selection_ctrl.json).
 """
 import json
 from collections import deque
@@ -34,35 +24,23 @@ from pathlib import Path
 
 import numpy as np
 
-from env import FEATURES
 from env.config import results_dir
 
-VARIANTS = ("ours", "v1", "v2", "v3")                 # computed together from shap_selection.json
-CTRL_VARIANTS = ("ours_ctrl",)                       # D13: from shap_selection_ctrl.json
-ALL_VARIANTS = VARIANTS + CTRL_VARIANTS
-CTRL_FEATURES = ["load_s1", "load_s2", "load_s3", "load_s4", "load_s5"]   # D13 candidate pool
+VARIANTS = ("ours", "ours_ctrl")
+CTRL_FEATURES = ["load_s1", "load_s2", "load_s3", "load_s4", "load_s5"]
 
 
-def feature_part(variant, sel, rec):
-    """g_v for one class. sel = shap_selection.json["classes"][k]; rec maps "s_<feature>" to a
-    value (a step record) or to an array (a log DataFrame), so Step B can use the same code."""
+def feature_part(sel, rec):
+    """sum over f in F*_k of omega_kf |x_f - xbar_kf| for one class. sel = the class entry of the
+    selection file; rec maps "s_<feature>" to a value (step record) or an array (log DataFrame)."""
     xbar = sel["xbar"]
-    if variant in ("ours", "ours_ctrl"):              # ours_ctrl: same formula, ctrl selection (D13)
-        return sum(sel["omega"][f] * np.abs(rec["s_" + f] - xbar[f]) for f in sel["features"])
-    if variant == "v1":
-        return 1.0
-    if variant == "v2":
-        f = sel["v2_feature"]
-        return np.abs(rec["s_" + f] - xbar[f])
-    if variant == "v3":
-        return sum(np.abs(rec["s_" + f] - xbar[f]) for f in FEATURES) / len(FEATURES)
-    raise ValueError(f"unknown variant {variant!r}; use one of {ALL_VARIANTS}")
+    return sum(sel["omega"][f] * np.abs(rec["s_" + f] - xbar[f]) for f in sel["features"])
 
 
 def selection_path(cfg, variant="ours"):
-    """shap_selection.json of the config's setting (shap_selection_ctrl.json for ours_ctrl, D13),
-    or shap_reward.selection_file / selection_file_ctrl (tests)."""
-    ctrl = variant in CTRL_VARIANTS
+    """shap_selection.json (ours) or shap_selection_ctrl.json (ours_ctrl) of the config's results
+    folder, or shap_reward.selection_file / selection_file_ctrl (tests)."""
+    ctrl = variant == "ours_ctrl"
     p = (cfg.get("shap_reward") or {}).get("selection_file_ctrl" if ctrl else "selection_file")
     name = "shap_selection_ctrl.json" if ctrl else "shap_selection.json"
     return Path(p) if p else results_dir(cfg) / name
@@ -70,20 +48,20 @@ def selection_path(cfg, variant="ours"):
 
 class ShapReward:
     def __init__(self, beta, kappa, classes, theta, window=200, variant="ours"):
-        if variant not in ALL_VARIANTS:
-            raise ValueError(f"unknown variant {variant!r}; use one of {ALL_VARIANTS}")
+        if variant not in VARIANTS:
+            raise ValueError(f"unknown variant {variant!r}; use one of {VARIANTS}")
         self.beta, self.kappa, self.variant = float(beta), float(kappa), variant
         self.classes, self.theta, self.window = classes, theta, int(window)
         self.windows = {}                      # (scenario, class) -> deque of 0/1 on-time flags
 
     @classmethod
     def from_config(cls, cfg, beta=None, variant="ours"):
-        """beta from --beta, else config shap_reward.beta; selection and kappa from Step B."""
+        """beta from --beta, else config shap_reward.beta; selection and kappa from the SHAP analysis."""
         c = cfg.get("shap_reward") or {}
         path = selection_path(cfg, variant)
         if not path.exists():
-            extra = " --candidates ctrl" if variant in CTRL_VARIANTS else ""
-            raise SystemExit(f"no {path}; run experiments.shap_select{extra} first (Step B)")
+            extra = " --candidates ctrl" if variant == "ours_ctrl" else ""
+            raise SystemExit(f"no {path}; run python -m experiments.shap_select{extra} first")
         sel = json.loads(path.read_text())
         return cls(c.get("beta", 0.1) if beta is None else beta, sel["kappa"][variant],
                    sel["classes"], sel["theta"], c.get("window", 200), variant)
@@ -100,7 +78,7 @@ class ShapReward:
         self.windows.setdefault((scenario, k), deque(maxlen=self.window)).append(int(rec["on_time"]))
         if rec["on_time"]:
             return 0.0
-        g = float(feature_part(self.variant, self.classes[k], rec))
+        g = float(feature_part(self.classes[k], rec))
         return -self.beta * self.kappa * (1.0 - self.q(scenario, k)) * g
 
     # running windows go into the checkpoint (meta.json), so --resume continues them
@@ -119,4 +97,3 @@ class ShapReward:
 
 def factory(variant):
     return lambda cfg, beta=None: ShapReward.from_config(cfg, beta, variant)
-

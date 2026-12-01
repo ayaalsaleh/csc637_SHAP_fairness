@@ -1,5 +1,5 @@
 {
-  "source": "shap_shield (pre-refactor code, Nov 18), validation seed 100, NG-SAC-M seed 0 / priority base",
+  "source": "SGDS reference run, validation seed 100, NG-SAC-M seed 0 / priority base",
   "settings": {
     "rho_min": 0.5,
     "e_budget": 1.1,

@@ -130,7 +130,6 @@
     "seed": 0
   },
   "formula": "c = U(0.5, 1.5) x (1 + a x HSS)",
-  "decision": "D10 (Step 2g, 2026-11-12); D2 targets unchanged",
   "seeds": [
     1000,
     1001,

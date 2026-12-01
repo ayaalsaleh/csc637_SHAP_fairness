@@ -1,4 +1,4 @@
-"""Tests for the D21 ServerOutage stress test (env/hospital_env.py outage option, experiments/outage.py).
+"""Tests for the server-outage stress test (env/hospital_env.py outage option, experiments/outage.py).
 
 Main check: with the option off (any scenario not named "<base>+Outage") the env is unchanged, i.e. an existing
 evaluation reproduces the saved Parquet logs exactly.
@@ -39,7 +39,7 @@ def _frames_equal(new, old):
 
 @pytest.mark.parametrize("scenario", ["Normal", "MassCasualty"])
 def test_option_off_reproduces_saved_logs(cfg, scenario):
-    """D21 opt-in: the priority rule on the first 2 validation shifts gives exactly the saved validation logs
+    """Opt-in: the priority rule on the first 2 validation shifts gives exactly the saved validation logs
     (results/sev/logs/priority_rule_seed0_<scenario>_val.parquet), with the outage: section in the config."""
     f = LOGS / f"priority_rule_seed0_{scenario}_val.parquet"
     if not f.exists():

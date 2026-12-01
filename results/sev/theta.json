@@ -218,12 +218,11 @@
       }
     }
   },
-  "rule": "D11: theta_k = max over methods of the class-k mean D_k (D_k per run, mean over runs per seed, then mean over seeds), per scenario (plan section 13)",
+  "rule": "theta_k = max over methods of the class-k mean D_k (D_k per run, mean over runs per seed, then mean over seeds), per scenario",
   "frozen": true,
-  "decision": "D11",
   "setting": "sev",
   "date": "2026-11-13",
   "git_commit": "0b527e1",
   "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
-  "use": "q_k, kappa and beta selection"
+  "use": "check on CTFI; q_k target of the earlier SHAP-guided terms"
 }

@@ -25,7 +25,7 @@
   ],
   "baseline_tag": null,
   "tol": 0.1,
-  "rule": "highest mean CTFI over scenarios with energy and latency <= (1 + tol) x NG-SAC-M in every scenario, validation seeds 100-109; ties -> smaller beta (plan section 13)",
+  "rule": "highest mean CTFI over scenarios with energy and latency <= (1 + tol) x NG-SAC-M in every scenario, validation seeds 100-109; ties -> smaller beta",
   "baseline_scenarios": [
     {
       "scenario": "Normal",
