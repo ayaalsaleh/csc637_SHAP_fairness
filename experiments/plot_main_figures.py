@@ -3,6 +3,7 @@
 Every figure reads saved result files only (no training, no tuning):
   fig1_shap_beeswarm   results/sev/shap/phi_seed0.parquet            Step B SHAP values (validation, seed 0)
   fig2_shap_gap        results/sev/shap_selection.json               Step B late-vs-on-time Delta (3 seeds)
+  fig2_shap_gap_compact  shap_selection.json                        Fig 2, selected features + server loads only
   fig3_class_delivery  results/sev/sgds/seed_level_test2_r30_{final,compare}.csv, theta_noinv.json (D17)
   fig4_ctfi            seed_level_test2_r30_{final,compare}.csv
   fig5_tradeoff        seed_level_test2_r30_{final,compare}.csv, results/sev/bounds/bounds_summary.csv
@@ -214,6 +215,57 @@ def fig2_shap_gap():
                        "seeds 0-2 of |Delta_kf| = |mean SHAP(late) - mean SHAP(on time)| for 1,000 late and 1,000 "
                        "on-time messages per class (validation). Bold = the three features selected per class "
                        "(F*_k, top 3 in at least 2 of 3 seeds). The server-load rows give the SGDS server weights.",
+            "source": "shap_selection.json"}
+
+
+GAP_COMPACT_ROWS = ["host_battery", "net_weak_share", "msg_hss",
+                    "load_s1", "load_s2", "load_s3", "load_s4", "load_s5"]
+
+
+def _pdf_size_pt(path):
+    """Page size (width, height) in pt from the MediaBox of a saved PDF."""
+    import re
+    m = re.search(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]", Path(path).read_bytes())
+    return float(m.group(1)), float(m.group(2))
+
+
+def fig2_shap_gap_compact():
+    """Compact Fig 2 for the paper: the selected features and the five server loads only; selected F*_k in bold."""
+    sel = json.loads((SEV / "shap_selection.json").read_text())
+    gap = {k: sel["classes"][k]["mean_abs_delta"] for k in CLASSES}
+    feats = GAP_COMPACT_ROWS
+    M = np.array([[gap[k][f] for k in CLASSES] for f in feats])
+    hidden = [(gap[k][f], f, k) for f in FEATURES if f not in feats and f != "msg_class" for k in CLASSES]
+    hmax = max(hidden)
+    print(f"  largest hidden gap: {hmax[0]:.4f} ({hmax[1]}, {hmax[2]})")
+    cmap = LinearSegmentedColormap.from_list("ind", ["#ffffff", "#d9dff0", "#8d9fcf", INDIGO, "#22346a"])
+    fig, ax = plt.subplots(figsize=(2.48, 1.88))
+    im = ax.imshow(M, cmap=cmap, vmin=0, vmax=M.max(), aspect="auto")
+    for i, f in enumerate(feats):
+        for j, k in enumerate(CLASSES):
+            top = f in sel["classes"][k]["features"]
+            ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=8.5,
+                    color="white" if M[i, j] > 0.5 * M.max() else INK, fontweight="bold" if top else "normal")
+    ax.axhline(feats.index("msg_hss") + 0.5, color=INK, lw=0.6)
+    ax.set_xticks(range(3))
+    ax.set_xticklabels(CLASSES, fontsize=8.5)
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(feats)))
+    ax.set_yticklabels([FEAT_LABEL[f] for f in feats], fontsize=8.5)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    cb = fig.colorbar(im, ax=ax, fraction=0.05, pad=0.03)
+    cb.outline.set_visible(False)
+    cb.ax.tick_params(labelsize=7.5, length=0)
+    cb.set_label("Mean |Δ| (late − on-time SHAP)", fontsize=7.5)
+    save(fig, "fig2_shap_gap_compact")
+    w, h = _pdf_size_pt(OUT / "fig2_shap_gap_compact.pdf")
+    print(f"  PDF page size: {w:.1f} x {h:.1f} pt")
+    return {"caption": "Compact version of Fig 2: mean over training seeds 0-2 of |Delta_kf| = |mean SHAP(late) - "
+                       "mean SHAP(on time)| (validation) for the selected features and the five server loads. "
+                       "Bold = selected per class (F*_k). Every row not shown (except message class) has a gap "
+                       f"below {hmax[0]:.2f}.",
             "source": "shap_selection.json"}
 
 
@@ -607,7 +659,8 @@ def fig14_waterfall_ontime():
     return _waterfall("on_time", "fig14_waterfall_ontime")
 
 
-FIGS = {f.__name__: f for f in (fig1_shap_beeswarm, fig2_shap_gap, fig3_class_delivery, fig4_ctfi,
+FIGS = {f.__name__: f for f in (fig1_shap_beeswarm, fig2_shap_gap, fig2_shap_gap_compact, fig3_class_delivery,
+                                fig4_ctfi,
                                 fig5_tradeoff, fig6_sgds_ablation, fig7_shift_trace, fig8_outage,
                                 fig9_urgent_scenario, fig10_noise, fig11_bounds, fig12_training,
                                 fig13_waterfall_late, fig14_waterfall_ontime)}
