@@ -14,6 +14,16 @@ RESULTS = ROOT / "results"
 CLASSES = ("Informative", "Alert", "Urgent")
 
 
+def rel_path(p):
+    """Path as written to result files: relative to the repository root when inside it (forward slashes),
+    so the files do not depend on where the repository is."""
+    p = Path(p)
+    try:
+        return p.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
 def results_dir(cfg=None):
     """Output folder of the config's setting: results/<setting>/ (results/ for setting "base").
     Reads RESULTS at call time, so tests can point it to a temporary folder."""

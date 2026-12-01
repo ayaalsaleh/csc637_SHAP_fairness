@@ -44,9 +44,9 @@ python -m experiments.make_talk_media     # presentation: example message + shif
 
 | Paper | File | Script |
 |---|---|---|
-| Fig. 3 (SHAP gap, late vs on time) | `results/sev/figures/main/fig2_shap_gap_compact.{pdf,png}` | `experiments/plot_main_figures.py` |
-| Fig. 4 (on-time delivery per class) | `results/sev/figures/main/fig3_class_delivery.{pdf,png}` | `experiments/plot_main_figures.py` |
-| Fig. 5 (Urgent delivery per scenario) | `results/sev/figures/main/fig9_urgent_scenario.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 3 (SHAP gap, late vs on time) | `results/sev/figures/main/fig3_shap_gap.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 4 (on-time delivery per class) | `results/sev/figures/main/fig4_class_delivery.{pdf,png}` | `experiments/plot_main_figures.py` |
+| Fig. 5 (Urgent delivery per scenario) | `results/sev/figures/main/fig5_urgent_scenario.{pdf,png}` | `experiments/plot_main_figures.py` |
 | Table II (settings) | `results/sev/tables/settings.tex`, `configs/sev.yaml` | `experiments/make_tables.py` |
 | Table III (Normal scenario) | `results/sev/sgds/final_summary.csv` (`scenario = Normal`) | `experiments/sgds_stats.py` |
 | Table IV (SGDS ablation) | `results/sev/tables/sgds_ablation.tex` | `experiments/make_tables.py` |

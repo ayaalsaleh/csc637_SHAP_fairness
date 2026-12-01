@@ -19,9 +19,9 @@
   ],
   "candidates_rule": "F*_k only among the server-load features, the part of the state the offloading action can change",
   "phi_source": [
-    "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed0.parquet",
-    "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed1.parquet",
-    "C:\\csc637_SHAP_fairness\\results\\sev\\shap\\phi_seed2.parquet"
+    "results/sev/shap/phi_seed0.parquet",
+    "results/sev/shap/phi_seed1.parquet",
+    "results/sev/shap/phi_seed2.parquet"
   ],
   "phi_note": "SHAP values reused from the full SHAP run (no new SHAP run)",
   "top": 3,
@@ -47,7 +47,7 @@
     "net_weak_share",
     "net_avg_utilization"
   ],
-  "theta_file": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json",
+  "theta_file": "results/sev/theta.json",
   "theta": {
     "Normal": {
       "Informative": 0.8375783730475224,

@@ -11,7 +11,7 @@
   ],
   "missing": [],
   "split": "validation",
-  "theta_file": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json",
+  "theta_file": "results/sev/theta.json",
   "theta_methods": [
     "ngsac_m",
     "priority_rule"

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from env import FEATURES, load_config
-from env.config import CLASSES, results_dir
+from env.config import CLASSES, rel_path, results_dir
 from experiments.shap_select import pi0_D, policy_logs
 from reward.act_reward import Z_CAP, act_part, server_of
 from reward.shap_reward import CTRL_FEATURES
@@ -130,7 +130,7 @@ def main(argv=None, cfg=None, logdir=None):
     from experiments.train import git_commit
     out = {"setting": cfg.get("setting", "base"), "date": datetime.date.today().isoformat(),
            "git_commit": git_commit(), "policy": args.policy, "seeds": args.seeds, "split": "validation",
-           "sources": {k: str(p) for k, p in paths.items()},
+           "sources": {k: rel_path(p) for k, p in paths.items()},
            "theta_kind": "parity", "theta": theta, "D_k_pi0": d_pi0, "static_weights": weights,
            "g_rule": "g = min(3, max(0, (load_s<j> - xbar_jk) / sd_jk)) for a message sent to server j, "
                      "xbar_jk, sd_jk over pi_0's on-time class-k validation messages sent to server j "

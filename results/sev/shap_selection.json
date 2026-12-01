@@ -46,7 +46,7 @@
     "net_weak_share",
     "net_avg_utilization"
   ],
-  "theta_file": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json",
+  "theta_file": "results/sev/theta.json",
   "theta": {
     "Normal": {
       "Informative": 0.8375783730475224,

@@ -223,6 +223,6 @@
   "setting": "sev",
   "date": "2026-11-13",
   "git_commit": "0b527e1",
-  "logdir": "C:\\csc637_SHAP_fairness\\results\\sev\\logs",
+  "logdir": "results/sev/logs",
   "use": "check on CTFI; q_k target of the earlier SHAP-guided terms"
 }

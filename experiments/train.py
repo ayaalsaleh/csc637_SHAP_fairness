@@ -23,7 +23,6 @@ Outputs in results/sev/runs/<method>[_b<beta>]_seed<seed>/:
 """
 import argparse
 import json
-import platform
 import subprocess
 import time
 from pathlib import Path
@@ -73,12 +72,12 @@ def git_commit():
 
 def run_info(cfg, device):
     """Provenance fields for meta.json: git commit, setting, severity factor, the l_loc / l_off actually
-    loaded (results/sev/latency_calibration.json), machine name and device; evaluate checks them."""
+    loaded (results/sev/latency_calibration.json) and device; evaluate checks them."""
     return {"git_commit": git_commit(), "setting": cfg.get("setting", "base"),
             "severity_a": float(cfg["patients"].get("severity_a", 0.0)),
             "severity_scope": cfg["patients"].get("severity_scope", "both"),
             "l_loc": float(cfg["latency"]["l_loc"]), "l_off": float(cfg["latency"]["l_off"]),
-            "machine": platform.node() or "unknown", "device": device}
+            "device": device}
 
 
 def episode_seed(train_seed, ep):

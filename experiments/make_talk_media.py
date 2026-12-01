@@ -1,8 +1,8 @@
 """Presentation media for the talk (no training, no tuning; nothing in env/, agents/, the saved results or the
 paper figures is changed). Everything is written to results/sev/figures/talk/.
 
-Input: the message trace behind the shift-trace figure (fig7_shift_trace): NG-SAC-M training seed 0 (frozen),
-alone and with SGDS-final, test2 seeds 200-229, results/sev/figures/final/data/trace_seed0_test2.parquet.
+Input: the message trace of NG-SAC-M training seed 0 (frozen), alone and with SGDS-final, test2 seeds 200-229,
+results/sev/figures/talk/data/trace_seed0_test2.parquet.
 If it is missing it is re-created here with the same code path as experiments.sgds_run (--rebuild-trace).
 
   1. Running example. The trace has no patient data, so the chosen scenario's shifts are replayed once (same
@@ -13,7 +13,7 @@ If it is missing it is re-created here with the same code path as experiments.sg
   2. Animation of the shift: cumulative Urgent on-time rate, mean over the 30 shifts, both methods, Urgent
      target dashed, shift clock, final values at the end.
      -> urgent_shift.mp4 (1920x1080, 30 fps; needs an ffmpeg binary), urgent_shift.gif, urgent_shift_last.png
-  3. Check of the final values against the saved test2 results and against the fig7 series. -> check.json
+  3. Check of the final values against the saved test2 results and against the 30-min bin series. -> check.json
 
   python -m experiments.make_talk_media                   # ~1-2 min on a laptop CPU
   python -m experiments.make_talk_media --skip-example    # animation and check only (no replay)
@@ -37,10 +37,10 @@ from experiments.plot_main_figures import (INDIGO, INK, INK2, SC_LABEL, SEV, SG,
                                            setup_style, theta_noinv)
 
 OUT = SEV / "figures" / "talk"
-TRACE = SEV / "figures" / "final" / "data" / "trace_seed0_test2.parquet"
+TRACE = SEV / "figures" / "talk" / "data" / "trace_seed0_test2.parquet"
 METHODS = ("NG-SAC-M", "SGDS-final")
 T_STEPS = 500                          # messages per shift (configs/sev.yaml shift.T)
-HOURS = 8.0                            # time axis as in fig7: the 500 steps drawn over the 8-h shift ([9] Table 13)
+HOURS = 8.0                            # time axis: the 500 steps drawn over the 8-h shift ([9] Table 13)
 LOAD_WINDOW = 10                       # n_j = tasks sent to server j in the last 10 steps (configs/sev.yaml)
 TRACE_COLS = ["step", "class", "action", "latency", "energy", "delivered", "on_time"]
 
@@ -50,7 +50,7 @@ PRE, SWEEP, HOLD = 15, 450, 75                         # frames -> 540 frames = 
 
 
 def clock(step):
-    """Time in shift as hh:mm on the fig7 time axis (step x 8 h / 500)."""
+    """Time in shift as hh:mm (step x 8 h / 500)."""
     m = int(round(step * HOURS * 60 / T_STEPS))
     return f"{m // 60:02d}:{m % 60:02d}"
 
@@ -143,7 +143,7 @@ def replay(scenarios, runs=30, seed=0):
 
 
 def rebuild_trace(runs=30, seed=0):
-    """Re-create the fig7 trace (all four scenarios; same columns as before)."""
+    """Re-create the message trace (all four scenarios)."""
     from experiments.runner import SCENARIOS
     df, _ = replay(SCENARIOS, runs, seed)
     TRACE.parent.mkdir(parents=True, exist_ok=True)
@@ -225,9 +225,9 @@ def describe_example(rp, best, cfg, scenario):
                  "reserved_for_urgent": n_closed > 0},
         "selection_rule": SELECTION_RULE,
         "notes": "server_load_tasks = tasks sent to that server in the last 10 steps (n_j, configs/sev.yaml "
-                 "load_window), seen just before this message; time_in_shift on the fig7 axis (500 steps = 8 h).",
+                 "load_window), seen just before this message; time_in_shift on the shift clock (500 steps = 8 h).",
         "source": "NG-SAC-M training seed 0 (frozen), alone and with SGDS-final, test2; replay of the "
-                  "fig7 trace (experiments.make_talk_media)",
+                  "message trace (experiments.make_talk_media)",
     }
     sc_txt = SC_LABEL[scenario].lower()
     v = ex["vital_signs"]
@@ -296,9 +296,8 @@ def cumulative(trace, scenario="MassCasualty"):
     return out
 
 
-def fig7_series(trace, scenario="MassCasualty", n_bins=16):
-    """The fig7_shift_trace series (Urgent on-time rate per 30-min bin, mean over shifts; same rule as the paper
-    figure's code)."""
+def bin_series(trace, scenario="MassCasualty", n_bins=16):
+    """Urgent on-time rate per 30-min bin (16 bins over the shift), mean over shifts."""
     t = trace[(trace["scenario"] == scenario) & (trace["class"] == "Urgent")].copy()
     t["bin"] = np.minimum((t["step"].clip(lower=0) * n_bins // T_STEPS).astype(int), n_bins - 1)
     return {m: t[t["method"] == m].groupby(["run", "bin"])["on_time"].mean().unstack().mean().to_numpy()
@@ -363,7 +362,7 @@ def build_frames(cur, th, scenario):
                 lines[m].set_data([], [])
                 heads[m].set_data([], [])
             finals[m].set_visible(f >= PRE + SWEEP)
-        # clock: the end of the last message's minute on the fig7 axis (08:00 at the end of the shift)
+        # clock: the end of the last message's minute on the shift clock (08:00 at the end of the shift)
         clk.set_text(clock(step + 1) if step >= 0 else "00:00")
         return []
 
@@ -416,14 +415,14 @@ def write_media(cur, th, scenario):
 
 # ------------------------------------------------------------------------------------------------ check
 def check_values(trace, cur, scenario, seed=0):
-    """Final cumulative values vs the saved test2 files (same base seed and shifts) and vs the fig7 series."""
+    """Final cumulative values vs the saved test2 files (same base seed and shifts) and vs the 30-min bin series."""
     pr = pd.read_csv(SG / "per_run_test2_r30_final.csv")
     pr = pr[(pr["seed"] == seed) & (pr["scenario"] == scenario)]
     sl = pd.read_csv(SG / "seed_level_test2_r30_final.csv")
     sl = sl[(sl["seed"] == seed) & (sl["scenario"] == scenario)].set_index("method")
     bs = pd.read_csv(SG / "summary_by_scenario_test2_r30_final.csv")
     bs = bs[bs["scenario"] == scenario].set_index("method")
-    f7 = fig7_series(trace, scenario)
+    bins = bin_series(trace, scenario)
     t = trace[trace["scenario"] == scenario]
     per_shift = (t[t["class"] == "Urgent"].groupby(["method", "run"])["on_time"].mean().rename("D_U_trace")
                  .reset_index().merge(pr[["method", "run", "D_U"]], on=["method", "run"]))
@@ -436,9 +435,9 @@ def check_values(trace, cur, scenario, seed=0):
             "saved_per_run_mean (per_run_test2_r30_final.csv, seed 0)": saved,
             "saved_seed_level (seed_level_test2_r30_final.csv, seed 0)": float(sl.loc[m, "D_U"]),
             "diff_animation_vs_saved": final - saved,
-            "fig7_last_30min_bin": float(f7[m][-1]),
-            "fig7_mean_of_16_bins": float(np.mean(f7[m])),
-            "fig7_bins": [round(float(v), 4) for v in f7[m]],
+            "last_30min_bin": float(bins[m][-1]),
+            "mean_of_16_bins": float(np.mean(bins[m])),
+            "bins_30min": [round(float(v), 4) for v in bins[m]],
             "five_seed_mean (summary_by_scenario_test2_r30_final.csv)": float(bs.loc[m, "D_U"]),
         }
     out["max_abs_diff_per_shift_D_U_trace_vs_saved"] = float((per_shift["D_U_trace"] - per_shift["D_U"]).abs().max())
@@ -461,7 +460,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--scenario", default="MassCasualty")
     ap.add_argument("--skip-example", action="store_true", help="no replay; animation and check only")
-    ap.add_argument("--rebuild-trace", action="store_true", help="re-create the fig7 trace (~4-5 min)")
+    ap.add_argument("--rebuild-trace", action="store_true", help="re-create the message trace (~4-5 min)")
     args = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)
     if args.rebuild_trace or not TRACE.exists():
@@ -502,7 +501,7 @@ def main(argv=None):
     for m, d in chk["methods"].items():
         print(f"  {m:11s} final {d['animation_final']:.4f}  "
               f"saved {d['saved_per_run_mean (per_run_test2_r30_final.csv, seed 0)']:.4f}  "
-              f"fig7 last bin {d['fig7_last_30min_bin']:.4f}  "
+              f"last bin {d['last_30min_bin']:.4f}  "
               f"5-seed {d['five_seed_mean (summary_by_scenario_test2_r30_final.csv)']:.4f}")
     print(f"  per-shift D_U trace vs saved: max |diff| = {chk['max_abs_diff_per_shift_D_U_trace_vs_saved']:.2g} "
           f"over {chk['n_shift_pairs_compared']} shifts")

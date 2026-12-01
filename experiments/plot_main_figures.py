@@ -1,14 +1,14 @@
 """Figures of the paper, drawn from saved result files only (no training, no tuning).
 
-  fig2_shap_gap_compact  paper Fig. 3   results/sev/shap_selection.json (late-vs-on-time SHAP gap, 3 seeds)
-  fig3_class_delivery    paper Fig. 4   results/sev/sgds/seed_level_test2_r30_{final,compare}.csv, theta_noinv.json
-  fig9_urgent_scenario   paper Fig. 5   results/sev/sgds/seed_level_test2_r30_{final,compare}.csv
+  fig3_shap_gap          paper Fig. 3   results/sev/shap_selection.json (late-vs-on-time SHAP gap, 3 seeds)
+  fig4_class_delivery    paper Fig. 4   results/sev/sgds/seed_level_test2_r30_{final,compare}.csv, theta_noinv.json
+  fig5_urgent_scenario   paper Fig. 5   results/sev/sgds/seed_level_test2_r30_{final,compare}.csv
 Test split = test2 (seeds 200-229, 30 shifts per training seed and scenario). Error bars = std over training
 seeds (seed means); the priority rule is deterministic (1 seed, no bar). Means equal
 results/sev/sgds/final_summary.csv (tests/test_plot_main_figures.py).
 
   python -m experiments.plot_main_figures            # all figures
-  python -m experiments.plot_main_figures --fig fig3_class_delivery
+  python -m experiments.plot_main_figures --fig fig4_class_delivery
 Outputs: results/sev/figures/main/<name>.pdf (vector) and .png (600 dpi) + figures_index.json (captions, sources).
 """
 import argparse
@@ -154,7 +154,7 @@ def _pdf_size_pt(path):
     return float(m.group(1)), float(m.group(2))
 
 
-def fig2_shap_gap_compact():
+def fig3_shap_gap():
     """Paper Fig. 3: mean |Delta| (late minus on-time mean SHAP) for the selected features and the five server
     loads; selected F*_k in bold."""
     sel = json.loads((SEV / "shap_selection.json").read_text())
@@ -185,8 +185,8 @@ def fig2_shap_gap_compact():
     cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=7.5, length=0)
     cb.set_label("Mean |Δ| (late − on-time SHAP)", fontsize=7.5)
-    save(fig, "fig2_shap_gap_compact")
-    w, h = _pdf_size_pt(OUT / "fig2_shap_gap_compact.pdf")
+    save(fig, "fig3_shap_gap")
+    w, h = _pdf_size_pt(OUT / "fig3_shap_gap.pdf")
     print(f"  PDF page size: {w:.1f} x {h:.1f} pt")
     return {"caption": "Mean over training seeds 0-2 of |Delta_kf| = |mean SHAP(late) - mean SHAP(on time)| of "
                        "NG-SAC-M (1,000 late and 1,000 on-time messages per class, validation) for the selected "
@@ -196,7 +196,7 @@ def fig2_shap_gap_compact():
             "source": "shap_selection.json"}
 
 
-def fig3_class_delivery():
+def fig4_class_delivery():
     """On-time delivery per class (mean over the four scenarios), test2."""
     ps = per_seed_overall(seed_table())
     th = np.mean([theta_noinv()[s]["Urgent"] for s in SCEN])
@@ -210,7 +210,7 @@ def fig3_class_delivery():
     ax.set_ylim(0, 1)
     ax.set_ylabel("On-time delivery rate (≤ 0.7 s)")
     legend_top(ax, extra=[(Line2D([], [], color=INK, lw=0.7, ls=(0, (3, 2))), f"Class target ({th:.2f})")])
-    save(fig, "fig3_class_delivery")
+    save(fig, "fig4_class_delivery")
     return {"caption": "On-time delivery rate per urgency class on test2 (mean over the four scenarios; seeds "
                        "200-229, 30 shifts per training seed). Bars = mean over training seeds (5 per learned "
                        "method; priority rule deterministic), error bars = std over seeds. Dashed = class target "
@@ -221,7 +221,7 @@ def fig3_class_delivery():
 MARK = {"NG-SAC-M": "o", "priority_rule": "s", "static_penalty_b0.2": "^", "ours_act_b0.2": "v", "SGDS-final": "D"}
 
 
-def fig9_urgent_scenario():
+def fig5_urgent_scenario():
     """Urgent on-time D_U per scenario, one line per method (test2)."""
     sl = seed_table()
     fig, ax = plt.subplots(figsize=(W, H))
@@ -244,14 +244,14 @@ def fig9_urgent_scenario():
     h = [Line2D([], [], color=STYLE[m][1], marker=MARK[m], ms=4, lw=1.3, mew=0) for m in METHODS]
     ax.legend(h, [STYLE[m][0] for m in METHODS], loc="lower left", bbox_to_anchor=(0, 1.01), ncol=3,
               handlelength=1.6, columnspacing=1.0, handletextpad=0.4, borderaxespad=0)
-    save(fig, "fig9_urgent_scenario")
+    save(fig, "fig5_urgent_scenario")
     return {"caption": "Urgent on-time rate per scenario on test2 (seeds 200-229, 30 shifts per training seed). "
                        "Points = mean over training seeds (5 per learned method; priority rule deterministic), "
                        "error bars = std over seeds; points shifted slightly for legibility.",
             "source": "sgds/seed_level_test2_r30_{final,compare}.csv"}
 
 
-FIGS = {f.__name__: f for f in (fig2_shap_gap_compact, fig3_class_delivery, fig9_urgent_scenario)}
+FIGS = {f.__name__: f for f in (fig3_shap_gap, fig4_class_delivery, fig5_urgent_scenario)}
 
 
 def main(argv=None):

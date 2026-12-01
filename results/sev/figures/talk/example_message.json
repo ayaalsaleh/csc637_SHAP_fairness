@@ -45,8 +45,8 @@
     "reserved_for_urgent": true
   },
   "selection_rule": "Urgent message present in both runs at the same shift and step (same patient and HSS), delivered late (timeout) by NG-SAC-M on a server and on time under SGDS; NG-SAC-M proposes the same server in both runs and SGDS sends the message to a server (not the local fallback), so the slide compares one decision; then the top 10 % of HSS among these and the largest latency difference (NG-SAC-M - SGDS); ties -> earliest shift and step.",
-  "notes": "server_load_tasks = tasks sent to that server in the last 10 steps (n_j, configs/sev.yaml load_window), seen just before this message; time_in_shift on the fig7 axis (500 steps = 8 h).",
-  "source": "NG-SAC-M training seed 0 (frozen), alone and with SGDS-final, test2; replay of the fig7 trace (experiments.make_talk_media)",
+  "notes": "server_load_tasks = tasks sent to that server in the last 10 steps (n_j, configs/sev.yaml load_window), seen just before this message; time_in_shift on the shift clock (500 steps = 8 h).",
+  "source": "NG-SAC-M training seed 0 (frozen), alone and with SGDS-final, test2; replay of the message trace (experiments.make_talk_media)",
   "slide_sentences": [
     "At 07:04 into a mass casualty shift, patient 16 sends an Urgent message: heart rate 121 bpm, SpO2 87 %, systolic pressure 160 mmHg (severity score 0.94).",
     "NG-SAC-M sends it to server 4, the second slowest of the five edge servers (2 tasks in the last 10 minutes, capacity 10).",

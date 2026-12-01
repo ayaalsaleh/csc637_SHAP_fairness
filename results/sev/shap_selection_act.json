@@ -10,9 +10,9 @@
   ],
   "split": "validation",
   "sources": {
-    "shap": "C:\\csc637_SHAP_fairness\\results\\sev\\shap_selection.json",
-    "parity": "C:\\csc637_SHAP_fairness\\results\\sev\\theta_parity.json",
-    "theta": "C:\\csc637_SHAP_fairness\\results\\sev\\theta.json"
+    "shap": "results/sev/shap_selection.json",
+    "parity": "results/sev/theta_parity.json",
+    "theta": "results/sev/theta.json"
   },
   "theta_kind": "parity",
   "theta": {

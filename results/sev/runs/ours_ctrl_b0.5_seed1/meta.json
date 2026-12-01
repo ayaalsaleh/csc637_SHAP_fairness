@@ -11,7 +11,6 @@
   "severity_scope": "offload",
   "l_loc": 1.3553658895137695,
   "l_off": 0.33945789492916106,
-  "machine": "Aya",
   "device": "cpu",
   "train_rng": {
     "bit_generator": "PCG64",
