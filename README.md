@@ -20,6 +20,16 @@ Test set (seeds 200-229, 30 shifts per training seed and scenario), mean over th
 over 5 training seeds (the priority rule is deterministic). Source: `results/sev/sgds/final_summary.csv`
 (rows `scenario = all`).
 
+## Method names in the paper and in the code
+
+| Paper | Code / result files |
+|---|---|
+| SGDS | `SGDS-final` (`agents/sgds.py`, variant `final`) |
+| SHAP-guided reward | `ours_act` (`reward/act_reward.py`, runs `ours_act_b0.2_seed<s>`) |
+| Static penalty | `static_penalty` (runs `static_penalty_b0.2_seed<s>`) |
+| NG-SAC-M [9] | `ngsac_m` / `NG-SAC-M` |
+| Priority rule | `priority_rule` |
+
 ## Installation
 
 Python 3.10 or newer (tested with Python 3.11 on Windows 11). A GPU is needed only for retraining.
@@ -33,13 +43,15 @@ python -m pytest -q                  # optional, about 3-5 min on a laptop CPU
 
 All commands run from the repository root. Every script uses `configs/sev.yaml` by default.
 
-## Reproduce the figures and tables (no training)
+## How to reproduce the paper figures and tables
 
 ```bash
-python -m experiments.plot_main_figures   # Figs. 3-5 -> results/sev/figures/main/
-python -m experiments.make_tables         # Tables  -> results/sev/tables/
 python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_r30_noise05 test2_r30_noise10
+python -m experiments.plot_main_figures
+python -m experiments.make_tables
 ```
+
+### Where each figure and table is
 
 | Paper | File | Script |
 |---|---|---|
@@ -62,7 +74,7 @@ python -m experiments.sgds_stats --tags test2_r30_final test2_r30_compare test2_
 - **Targets theta_k** (`experiments/theta.py`, validation logs): no-inversion targets (NG-SAC-M's Informative
   rate for every class, primary, `theta_noinv.json`); as checks, the best baseline rate per class
   (`theta.json`) and NG-SAC-M's overall MDR (`theta_parity.json`).
-- **CTFI** = Jain(q_I, q_A, q_U) x min_k q_k with q_k = min(D_k / theta_k, 1) (`fairness/metrics.py`).
+- **Clinical Target Fairness Index (CTFI)** = Jain(q_I, q_A, q_U) x min_k q_k with q_k = min(D_k / theta_k, 1) (`fairness/metrics.py`).
 - **SHAP analysis** (`experiments/shap_select.py`): expected gradients on NG-SAC-M's actor, mean SHAP of late
   minus on-time messages per class and feature (`results/sev/shap_selection.json`); the per-message SHAP
   values of seeds 0-2 are in `results/sev/shap/`.
